@@ -48,7 +48,7 @@ export function drop(){
 function blocked(){
  let a=t.a+t.d,p=t.load
  for(let i of [-1.46,-.74,0,.32,.54]){
- let u=i<0?t.a:a,x=t.x+sin(u)*i,z=t.z-cos(u)*i,r=i===.54?.14:.54
+ let u=i<0?t.a:a,x=t.x+sin(u)*i,z=t.z-cos(u)*i,r=i===.54?.10:i===.32?.28:.54
  if(x<-17.9+r||x>13.9-r||abs(z)>18.9-r)return true
  for(let b of racks)if(abs(b.x-x)<.65+r&&abs(b.z-z)<6.31+r)return true
  for(let q of items)if(q!==p&&q.y<2.2&&abs(q.x-x)<.47+r&&abs(q.z-z)<.49+r)return true

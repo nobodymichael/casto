@@ -1,1 +1,60 @@
-# casto
+# CASTO • Forklift Simulator
+
+Polski symulator elektrycznego wózka przegubowego. Gra działa w przeglądarce z WebGL 2, bez logowania. Najwygodniej grać w poziomie.
+
+## Pierwsze zadanie
+
+Wybierz poranną zmianę. Startujesz równolegle do regału 58 przy miejscu 04. W trybie ASSIST wykonaj następujące czynności.
+
+1. Przytrzymaj D do 90° i puść. Podnieś widły do 5,04 m. Przy końcu przytrzymaj lewy Shift, aby zwolnić hydraulikę.
+2. Wjedź powoli klawiszem W. Po komunikacie o wsunięciu wideł zatrzymaj wózek i unieś do około 5,20 m.
+3. Wycofaj się S, aż ładunek minie belkę i przegub wróci do około 90°. Zatrzymaj wózek. Przy zbyt dalekim wycofaniu skoryguj tor.
+4. Opuść widły do 0,25 m, wjedź ponownie w wolne miejsce i opuść do końca. Za odłożenie nieuszkodzonej palety otrzymasz 100 pkt.
+5. Wycofaj widły przed wyprostowaniem przegubu klawiszem X.
+
+W trybie REALISTIC utrzymujesz kierunek wideł ręczną korektą kąta przegubu. Akumulator uzupełnisz w strefie Ładowanie na południu hali. Terminal pozwala upuścić ładunek. Upadek powyżej 30 cm uszkadza towar.
+
+## Sterowanie
+
+| Klawisze | Funkcja |
+| --- | --- |
+| W, S, spacja | Jazda, cofanie, hamulec |
+| A, D, X | Przegub i prostowanie |
+| Strzałki, Q/E | Podnoszenie, przesuw boczny, pochylenie |
+| C, przeciąganie, kółko | ISO, TPP, FPV, FORK, obrót i zoom |
+| H, L, B | Klakson, reflektor, kogut |
+| M, Tab, Esc | Mapa, terminal, pauza |
+| R przez 1,3 s | Powrót do pozycji początkowej |
+| F3 | FPS, liczba wywołań rysowania i rozdzielczość |
+
+Ekran dotykowy obsługuje kilka przycisków naraz. Przesuń palec na kierownicy w lewo lub prawo. ▲ i ▼ sterują jazdą, ■ hamuje, ± zwalnia podnoszenie. Rozsuń dwa palce na scenie, aby przybliżyć widok.
+
+## Uruchomienie
+
+Użyj Node.js 24 i npm. Polecenia wykonuj w katalogu repozytorium.
+
+~~~sh
+npm ci
+npm run dev
+~~~
+
+Ścieżka aplikacji to /casto/. Polecenie npm run standalone sprawdza typy, buduje wersję produkcyjną w dist i zapisuje dodatkowo samodzielny plik dist/CASTO.html z osadzonym kodem i fontami. PWA używa HTTPS lub localhost. Zapis preferencji i wyników wymaga localStorage.
+
+## Testy
+
+Po npm run standalone uruchom npm run preview na porcie 4173, a następnie npm test w drugim terminalu. Domyślna ścieżka Chromium to /usr/bin/chromium. Zmienna CHROME pozwala ją zastąpić.
+
+- maneuver.mjs wykonuje symulację ze stałym krokiem czasu przez klawiaturę Playwright. Pomija rysowanie WebGL w tym teście. Sprawdza pobranie z boku, odłożenie, punkty, zmianę kamery i jazdę z ładunkiem.
+- smoke.mjs renderuje właściwy WebGL w Chromium, zapisuje zrzuty w shots dla pięciu rozdzielczości i sprawdza dotyk na stronie CASTO.html przez HTTP. QUICK=1 pomija serię zrzutów.
+
+## Publikacja
+
+W [ustawieniach Pages](https://github.com/nobodymichael/casto/settings/pages) wybierz GitHub Actions jako źródło. Uruchom [Pages](https://github.com/nobodymichael/casto/actions/workflows/pages.yml) ręcznie albo wypchnij commit na main. Workflow zapisuje CASTO-offline również wtedy, gdy Pages jest nieaktywne. Docelowy adres to https://nobodymichael.github.io/casto/.
+
+## Model i ograniczenia
+
+Jednostka świata odpowiada metrowi. src/map.ts określa alejki, strefy i adresy. src/products.ts zawiera asortyment, masy, kolory oraz szerokości. src/art.ts odpowiada za proceduralne regały i ładunki, src/truck.ts za pojazd, src/sim.ts za ruch i kontakty, src/view.ts za kamery, a src/main.ts za przebieg gry i HUD.
+
+Układ oszacowano na podstawie zdjęć sklepu i listy alejek. Plan PRZED i referencyjny zrzut gry nie były dostępne. Wózek jest autorską interpretacją [elektrycznej serii Aisle Master](https://aisle-master.com/products/ac-electric-aisle-master/). Model wykorzystuje napęd wzdłuż osi przedniej sekcji i obrót nadwozia wyznaczony przez rozstaw osi. Rozstaw, geometria, punkt obrotu i parametry hydrauliki są przybliżone. To gra rekreacyjna, nie materiał szkoleniowy.
+
+Kolizje są uproszczone. Ładunki mają prostokątne obrysy, a upuszczenie jest rozliczane natychmiast. Zasłaniające regały znikają w całości. Zdarzenia radiowęzła są tekstowe z sygnałem. Sprzętowe wyniki FPS na telefonach wymagają pomiaru na urządzeniach.

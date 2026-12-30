@@ -438,7 +438,7 @@ function hud() {
     [
       "KeyA:↶ KeyX:X KeyD:↷ KeyH:H KeyL:L KeyB:B",
       "KeyQ:Q ArrowUp:↑ KeyE:E ArrowLeft:← ArrowDown:↓ ArrowRight:→",
-      "ShiftLeft:± KeyW:▲ KeyR:R Space:■ KeyS:▼",
+      "ShiftLeft:± KeyS:▼ KeyR:R Space:■ KeyW:▲",
     ]
       .map(
         (a) =>
@@ -456,8 +456,15 @@ function hud() {
     "</div>";
   const wheel = document.createElement("button");
   wheel.className = "wheel";
-  wheel.innerHTML =
-    '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="16" cy="16" r="14"/><circle cx="16" cy="16" r="3"/><path d="M3 12L13 15M19 15L29 12M16 19V30"/></svg>';
+  wheel.innerHTML = `<svg viewBox="0 0 120 120" stroke-linejoin="round">
+ <defs><linearGradient id="rim" x2="0" y2="1"><stop stop-color="#64717f"/><stop offset="1" stop-color="#242b35"/></linearGradient></defs>
+ <g fill="url(#rim)" stroke="#141b24" stroke-width="3">
+ <path d="M5 43 L50 49 H70 L115 43 V60 L74 68 L68 115 H52 L46 68 L5 60Z"/>
+ <path fill="none" stroke-width="14" d="M60 7A53 53 0 1 1 59.99 7"/>
+ <circle cx="60" cy="60" r="53" fill="none" stroke="url(#rim)" stroke-width="9"/>
+ <path d="M40 53L52 39H68L80 53 74 75 60 81 46 75Z"/>
+ </g><path fill="#96a9b5" d="M54 56L60 52 66 56V64L60 68 54 64Z"/><path stroke="#ffcd22" stroke-width="6" d="M60 2V13"/>
+ </svg>`;
   ui.querySelector(".touch")!.prepend(wheel);
   wheel.onpointerdown = (e) => {
     wheel.setPointerCapture(e.pointerId);

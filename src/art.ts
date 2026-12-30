@@ -164,7 +164,7 @@ export const shelves = racks.map((r) => {
     3.4,
     0.76,
     s < 0 ? 0 : Math.PI,
-  );
+  ).name = "overhead";
   batch(g);
   return g;
 });

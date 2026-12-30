@@ -27,6 +27,7 @@ let oldLoad = t.load,
   count = -1,
   stock: T.Group[] = [],
   placed = -1;
+const iso = new T.OrthographicCamera(-1, 1, 1, -1, 0.05, 60);
 const target = new T.Vector3(),
   eye = new T.Vector3();
 export function render(menu: boolean, night: boolean, dt: number) {
@@ -67,14 +68,15 @@ export function render(menu: boolean, night: boolean, dt: number) {
     eye.set(4.75, 2.65, 3.48);
     if (ratio < 1.3) eye.multiplyScalar(1.45);
   } else if (mode < 2) {
-    let d = (mode ? 5 : 7) * zoom,
+    let d = mode ? 5 * zoom : 8,
+      azimuth = mode ? a : f - 0.79,
       h = mode ? 0.31 : view.pitch;
-    target.set(t.x, 1 + t.h * 0.6, t.z);
+    target.set(t.x, 0.98 + t.h * 0.58, t.z);
     eye
       .set(
-        -Math.sin(a + (mode ? 0 : 0.73)) * Math.cos(h),
+        -Math.sin(azimuth) * Math.cos(h),
         Math.sin(h),
-        Math.cos(a + (mode ? 0 : 0.73)) * Math.cos(h),
+        Math.cos(azimuth) * Math.cos(h),
       )
       .multiplyScalar(d)
       .add(target);
@@ -96,6 +98,8 @@ export function render(menu: boolean, night: boolean, dt: number) {
   beacon.visible = !view.flash || performance.now() % 800 < 560;
   inner.scale.y = 1 + t.h * 0.1;
   racks.forEach((r, i) => {
+    const sign = shelves[i].getObjectByName("overhead");
+    if (sign) sign.visible = menu || mode !== 0;
     let hide = false;
     for (let j = 0; j < 20; j++) {
       let x = cam.x + ((aim.x - cam.x) * j) / 20,
@@ -140,5 +144,16 @@ export function render(menu: boolean, night: boolean, dt: number) {
     if (m instanceof T.Mesh && m.position.z > 0.8 && m.position.y > 1.55)
       m.visible = menu || mode !== 2;
   });
-  renderer.render(scene, camera);
+  if (!menu && mode === 0) {
+    // Keep the apparent scale independent of distance along the aisle.
+    const half = Math.max(3.55, 2.8 / ratio) * zoom + t.h * 0.18;
+    iso.left = -half * ratio;
+    iso.right = half * ratio;
+    iso.top = half;
+    iso.bottom = -half;
+    iso.position.copy(cam);
+    iso.lookAt(aim);
+    iso.updateProjectionMatrix();
+    renderer.render(scene, iso);
+  } else renderer.render(scene, camera);
 }

@@ -33,7 +33,9 @@ for (const [width, height] of process.env.QUICK
 await p.setViewportSize({ width: 844, height: 390 });
 await p.goto("http://localhost:4173/casto/CASTO.html");
 await p.getByText("Sandbox").tap();
-await p.keyboard.press("F3");
+await p.waitForTimeout(800);
+await p.screenshot({ path: "shots/iso.jpg" });
+if (!process.env.CLEAN) await p.keyboard.press("F3");
 const cdp = await p.context().newCDPSession(p);
 let rect = await p.locator(".wheel").boundingBox();
 await cdp.send("Input.dispatchTouchEvent", {

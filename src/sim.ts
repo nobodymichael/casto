@@ -133,6 +133,10 @@ export function reset() {
             : 3 + (i % 3),
       );
   });
+  const osb = spawn(17, 8.74, -26.23);
+  spawn(17, 8.74, -26.23, osb.h);
+  spawn(17, 5.48, -26.23);
+  spawn(5, -5.95, 28.5);
   spawn(0, -8, 27);
   spawn(4, -8, 28.6);
   spawn(13, -4, 27);
@@ -169,6 +173,15 @@ function local(p: { x: number; z: number }) {
   };
 }
 function aligned(p: Load) {
+  if (
+    items.some(
+      (q) =>
+        q !== p &&
+        hypot(q.x - p.x, q.z - p.z) < 0.19 &&
+        abs(q.y - p.y - p.h) < 0.04,
+    )
+  )
+    return false;
   if (falling.has(p) || fallen.has(rackOf(p)!)) return false;
   let { side, depth } = local(p);
   return (
@@ -202,7 +215,7 @@ function support(p: Load) {
   for (let q of items)
     if (
       q !== p &&
-      q.i === 13 &&
+      (q.i === 13 || (q.i === 17 && p.i === 17)) &&
       hypot(p.x - q.x, p.z - q.z) < 0.19 &&
       q.y + q.h <= p.y + 0.035
     )
@@ -378,6 +391,27 @@ function blocked() {
   }
   for (let b of racks) {
     if (fallen.has(b)) continue;
+    // Sales shelves and door samples occupy the whole bay below the first storage beam.
+    const top = b.id <= 49 ? 4.7 : 1.48;
+    if (
+      p &&
+      p.y < top &&
+      abs(p.x - b.x) <
+        b.depth / 2 + (abs(cos(p.a)) * p.w) / 2 + abs(sin(p.a)) * 0.49 &&
+      abs(p.z - b.z) < b.half + (abs(sin(p.a)) * p.w) / 2 + abs(cos(p.a)) * 0.49
+    )
+      return b;
+    if (t.h < top)
+      for (const d of [0.8, 1.3, 1.78])
+        for (const side of [-0.32, 0.32]) {
+          const x = t.x + sin(a) * d + cos(a) * (t.shift + side),
+            z = t.z - cos(a) * d + sin(a) * (t.shift + side);
+          if (
+            abs(x - b.x) < b.depth / 2 + 0.015 &&
+            abs(z - b.z) < b.half + 0.015
+          )
+            return b;
+        }
     const capZ = b.z - b.dir * (b.half + b.cap / 2);
     if (
       p &&
@@ -502,16 +536,22 @@ export function step(dt: number) {
         -Math.PI / 2,
         Math.PI / 2,
       );
-  // Midpoint integration. At full lock the stationary centre is the rear axle.
+  // Two rolling axles with lateral scrub near standstill while steering against the brake.
   const travel = t.v * dt,
-    turn = (travel * sin(t.d)) / 1.62;
+    L = 1.57,
+    B = 0.22;
   const assist =
     !t.real && slow && !steer && !wheel && !input("KeyX") && abs(t.d) > 0.65;
-  const heading = t.a + t.d + (assist ? 0 : turn * 0.5);
-  t.x += travel * sin(heading);
-  t.z -= travel * cos(heading);
+  if (assist)
+    t.d = clamp(old.d - (travel * sin(old.d)) / L, -Math.PI / 2, Math.PI / 2);
+  const mid = (old.d + t.d) / 2,
+    bend = (t.d - old.d) * Math.min(1, abs(t.v) / 0.12);
+  const turn = (travel * sin(mid) - B * bend * cos(mid)) / (L + B * cos(mid));
+  const rearTravel = travel * cos(mid) + B * (turn + bend) * sin(mid);
+  const heading = t.a + turn * 0.5;
+  t.x += rearTravel * sin(heading) + L * (sin(t.a + turn) - sin(t.a));
+  t.z += -rearTravel * cos(heading) - L * (cos(t.a + turn) - cos(t.a));
   t.a += turn;
-  if (assist) t.d = clamp(t.d - turn, -Math.PI / 2, Math.PI / 2);
   flex(
     t,
     dt,
@@ -585,7 +625,7 @@ export function step(dt: number) {
   wheels.forEach((wheel, i) => {
     const front = i % 2 === 1;
     const yaw = turn + (front ? t.d - old.d : 0);
-    const distance = front ? travel + t.slip * dt : travel * cos(t.d);
+    const distance = front ? travel + t.slip * dt : rearTravel;
     wheel.rotation.x -= (distance - wheel.position.x * yaw) / 0.23;
   });
   t.battery = clamp(

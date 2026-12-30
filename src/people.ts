@@ -185,7 +185,7 @@ export function animatePerson(
   person.torso.position.y = Math.abs(Math.sin(phase)) * 0.035;
 }
 export const kamil = worker("KAMIL", 6.35, 33.48),
-  marcin = worker("MARCIN", -6, -26.12);
+  marcin = worker("MARCIN", 6.6, -27.54);
 kamil.root.rotation.y = -0.7;
 marcin.root.rotation.y = 0.5;
 kamil.arms[1].rotation.x = -1.52;

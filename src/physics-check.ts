@@ -86,6 +86,8 @@ export function run(test: string) {
   }
   if (
     [
+      "doors",
+      "turn",
       "smoking",
       "wood",
       "shop",
@@ -97,8 +99,10 @@ export function run(test: string) {
   ) {
     const [x, z, a] = (
       {
+        doors: [-29.415, -7, 0],
+        turn: [1.44, 13, 0],
         smoking: [6, 36, 0],
-        wood: [-6, -24, 0],
+        wood: [6, -22, 0],
         shop: [-30, 3, 0],
         cart: [-10, 39, 0],
         facade: [-14, 50, Math.PI],
@@ -107,10 +111,14 @@ export function run(test: string) {
       } as Record<string, number[]>
     )[test];
     Object.assign(t, { x, z, a });
+    if (test === "turn") {
+      advance(80, "KeyD");
+      advance(290, "ArrowUp");
+    }
     advance(3);
-    if (test === "facade") view.mode = 2;
+
     show();
-    view.mode = 0;
+
     return true;
   }
   if (test === "safe") {
@@ -120,18 +128,30 @@ export function run(test: string) {
     show();
     return !fallen.size && t.hit > 0;
   }
+  if (test === "hinge") {
+    Object.assign(t, { x: 1.5, z: 24.1 });
+    const { x, z } = t;
+    advance(80, "KeyD");
+    if (t.d !== Math.PI / 2 || Math.hypot(t.x - x, t.z - z) > 0.001)
+      return false;
+    advance(55, "KeyW", "KeyA");
+    return t.a > 0 && t.d < Math.PI / 2 && t.x > x && t.z < z;
+  }
   if (test === "pivot") {
     Object.assign(t, { x: 1.5, z: 24.1, d: Math.PI / 2 });
     keys.add("KeyW");
     for (let i = 0; i < 1150 && t.a < Math.PI * 2; i++) step(1 / 120);
     keys.clear();
-    const cx = t.x - 1.62 * Math.sin(t.a),
-      cz = t.z + 1.62 * Math.cos(t.a);
+    const cx = t.x - 1.57 * Math.sin(t.a),
+      cz = t.z + 1.57 * Math.cos(t.a);
     show();
     return (
       t.hit === 0 &&
       t.a >= 2 * Math.PI &&
-      Math.hypot(cx - 1.5, cz - 25.72) < 0.01
+      Math.hypot(
+        cx + 0.22 * Math.cos(t.a) - 1.72,
+        cz + 0.22 * Math.sin(t.a) - 25.67,
+      ) < 0.01
     );
   }
   if (test === "road") {

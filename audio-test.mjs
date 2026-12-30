@@ -33,7 +33,10 @@ try {
         else ctx.resume();
         await waiting;
       }
-      const speed = Math.max(0, Math.min(i * 0.15, (42 - i) * 0.45));
+      const speed =
+        i >= 45 && i < 68
+          ? -1.5
+          : Math.max(0, Math.min(i * 0.15, (42 - i) * 0.45));
       gameSound.engine(speed, i >= 45 && i < 68, 0.6, 0, i < 30, 1, false);
       if (i === 72) gameSound.impact(1.45);
     }

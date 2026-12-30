@@ -77,11 +77,10 @@ let mode = "",
   radio = 0;
 let source: (typeof items)[number] | undefined,
   dest: (typeof slots)[number] | undefined;
-const cams = ["ISO", "TPP", "FPV", "FORK"],
-  clock = () =>
-    [Math.floor(minutes / 60) % 24, Math.floor(minutes % 60)]
-      .map((n) => ("0" + n).slice(-2))
-      .join(":");
+const clock = () =>
+  [Math.floor(minutes / 60) % 24, Math.floor(minutes % 60)]
+    .map((n) => ("0" + n).slice(-2))
+    .join(":");
 const marker = new T.Mesh(
   new T.ConeGeometry(0.21, 0.36, 5),
   new T.MeshBasicMaterial({
@@ -214,7 +213,6 @@ function start(m: string, from = 405, to = 900) {
   reset();
   floorState.night = m === "Nocka";
   Object.assign(view, {
-    mode: 0,
     orbit: 0,
     zoom: 1,
     pitch: 0.6,
@@ -237,7 +235,9 @@ function assign() {
   }
   if (mode === "Wyzwania" && stage !== 0) {
     source = items.find(
-      (p) => p.z === 27 && p.i === (stage === 1 ? 4 : stage === 3 ? 13 : 0),
+      (p) =>
+        (p.z === 27 || (stage === 1 && p.z === 28.6)) &&
+        p.i === (stage === 1 ? 4 : stage === 3 ? 13 : 0),
     );
     task =
       stage === 3
@@ -254,16 +254,16 @@ function assign() {
   } else {
     let choices = slots.filter(
       (s) =>
-        s.y > 0 &&
+        s.y > 1.65 &&
         at(s) &&
-        slots.some((d) => d.x === s.x && d.z === s.z && !d.y && !at(d)),
+        slots.some((d) => d.x === s.x && d.z === s.z && d.y === 1.65 && !at(d)),
     );
     let s =
       choices.find((s) => s.addr === "58-04-3") ||
       choices[Math.floor(Math.random() * choices.length)];
     if (s) {
       source = at(s);
-      dest = slots.find((d) => s.x === d.x && s.z === d.z && !d.y);
+      dest = slots.find((d) => s.x === d.x && s.z === d.z && d.y === 1.65);
     }
   }
   if (!source || !dest) {
@@ -372,7 +372,7 @@ function terminal() {
     "Terminal • " + score + " pkt",
     "<p>" +
       task +
-      "</p><p>F wysiądź lub wsiądź • G barierka przy wejściu • Zamknij oba końce pustej alejki przed pracą na wysokości.<br>W/S jazda • A/D skręt • X prostowanie • Spacja hamulec • 1–9 gaz 10–90%, 0 pełny gaz • W + Spacja lub gaz + hamulec — palenie gumy<br>↑ ↓ wysokość • ← → przesuw • Q/E pochylenie • Shift / ± wolny podjazd i precyzja • Obracaj kierownicę, przesuń palec w dół na gazie, żeby go ująć<br>C kamera • H klakson • L światła • B kogut • M mapa • R przytrzymaj, aby wrócić</p><p>Ćwiczenie 58-04-3 — skręć D do 90°, podnieś widły do 5,04 m. Podjedź powoli, aż zobaczysz „Podnieś”. Unieś o 15 cm, wycofaj i opuść na poziom 0.</p><p>Rekord " +
+      "</p><p>F wysiądź lub wsiądź • G barierka przy wejściu • Zamknij oba końce pustej alejki przed pracą na wysokości.<br>W/S jazda • A/D skręt • X prostowanie • Spacja hamulec • 1–9 gaz 10–90%, 0 pełny gaz • W + Spacja lub gaz + hamulec — palenie gumy<br>↑ ↓ wysokość • ← → przesuw • Q/E pochylenie • Shift / ± wolny podjazd i precyzja • Obracaj kierownicę, przesuń palec w dół na gazie, żeby go ująć<br>H klakson • L światła • B kogut • M mapa • R przytrzymaj, aby wrócić</p><p>Ćwiczenie 58-04-3 — skręć D do 90°, podnieś widły do 5,04 m. Podjedź powoli, aż zobaczysz „Podnieś”. Unieś o 15 cm, wycofaj i opuść na poziom 1.</p><p>Rekord " +
       pref.best +
       " pkt • " +
       (pref.total ? "★ Pierwsze wydanie" : "☆ Pierwsze wydanie") +
@@ -428,7 +428,7 @@ function map() {
       .map((b) => label(b.x, b.z, "⛔"))
       .join("") +
     label(-18, -39, "MAGAZYN") +
-    label(-7, -27, "Stolarnia") +
+    label(7, -27, "Stolarnia") +
     label(-35, -14, "Sklep") +
     label(-37, 14, "Kasy") +
     label(-3, 30, "Kasa • Brama") +
@@ -515,7 +515,6 @@ function action(k: string) {
     const before = floorState.walking,
       result = board(t, items);
     if (before !== floorState.walking) {
-      view.mode = 0;
       view.orbit = 0;
       view.zoom = 1;
       hud();
@@ -537,12 +536,6 @@ function action(k: string) {
     message("Gaz • " + Math.round(controls.pedal * 100) + "%");
     return;
   }
-  if (k === "KeyC") {
-    view.mode = (view.mode + 1) % 4;
-    view.orbit = 0;
-    view.pitch = 0.6;
-    view.zoom = 1;
-  }
   if (k === "KeyH") tone(290, 0.45);
   if (k === "KeyL") view.light = !view.light;
   if (k === "KeyB") view.flash = !view.flash;
@@ -556,7 +549,7 @@ function hud() {
   keys.clear();
   hold = 0;
   ui.innerHTML =
-    '<div class="bar"><div class="job" id="task"></div><button data-k="KeyF" id="board">Wysiądź</button><button data-k="KeyG" id="rail">Barierka</button><button data-k="Tab">Terminal</button><button data-k="KeyM">Mapa</button><button data-k="KeyC" id="cam">ISO</button><button data-k="Escape">Ⅱ</button></div><div class="metrics"></div><div id="hint"></div><pre hidden></pre><div class="touch" style="opacity:' +
+    '<div class="bar"><div class="job" id="task"></div><button data-k="KeyF" id="board">Wysiądź</button><button data-k="KeyG" id="rail">Barierka</button><button data-k="Tab">Terminal</button><button data-k="KeyM">Mapa</button><button data-k="Escape">Ⅱ</button></div><div class="metrics"></div><div id="hint"></div><pre hidden></pre><div class="touch" style="opacity:' +
     pref.opacity +
     '">' +
     [
@@ -584,7 +577,6 @@ function hud() {
   }
   get("rail").style.display = floorState.walking ? "flex" : "none";
   get("board").textContent = floorState.walking ? "F · Wsiądź" : "F · Wysiądź";
-  get("cam").style.display = floorState.walking ? "none" : "flex";
   if (floorState.walking) {
     const touch = ui.querySelector(".touch")!;
     touch.classList.add("foot");
@@ -748,9 +740,9 @@ function loop(now: number) {
       message("Uderzenie • " + bonus + " kJ • +" + bonus + " pkt");
       impact(1.45);
     } else if (t.placed !== p) impact(0.65);
-    if (now > beep && (t.v < -0.05 || h !== t.hit)) {
+    if (now > beep && h !== t.hit) {
       if (h !== t.hit) impact(1);
-      else tone(780, 0.18);
+
       beep = now + 700;
     }
     check();
@@ -775,7 +767,6 @@ function loop(now: number) {
       );
       get("task").textContent =
         mode === "Sandbox" && sandbox.chaos ? "P • Demolka" : task;
-      get("cam").textContent = cams[view.mode];
       get("hint").textContent = t.warning
         ? "BHP • " + floorState.violation + " • −50 pkt"
         : Math.abs(t.slip) > 1

@@ -67,7 +67,7 @@ try {
   assert.match(await run("", 2), /kg/);
   await run("s", 28);
   await run("", 5);
-  await run("ArrowDown", 52);
+  await run("ArrowDown", 35);
   await run("w", 28);
   await run("", 5);
   await run("ArrowDown", 4);
@@ -75,10 +75,7 @@ try {
   await run("s", 25);
   await run("", 6);
   await run("x", 10);
-  for (let cam of ["TPP", "FPV", "FORK", "ISO"]) {
-    await run("c", 2);
-    assert.equal(await p.locator("#cam").textContent(), cam);
-  }
+  assert.equal(await p.locator("#cam").count(), 0);
   await p.keyboard.press("Escape");
   await click("Menu główne");
   await click("Sandbox");

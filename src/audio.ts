@@ -1,7 +1,28 @@
-let ctx: AudioContext,
-  master: GainNode,
-  motor: OscillatorNode,
-  volume: GainNode;
+import traction from "./traction.wav?inline";
+import pump from "./pump.wav?inline";
+import reverse from "./reverse.wav?inline";
+let ctx: AudioContext, master: GainNode;
+function loop(url: string) {
+  const src = ctx.createBufferSource(),
+    gain = ctx.createGain();
+  gain.gain.value = 0;
+  src.loop = true;
+  src.connect(gain).connect(master);
+  const raw = Uint8Array.from(atob(url.split(",")[1]), (c) => c.charCodeAt(0));
+  const samples = new Int16Array(raw.buffer, 44);
+  const buffer = ctx.createBuffer(1, samples.length, 24000);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) data[i] = samples[i] / 32768;
+  src.buffer = buffer;
+  src.start();
+  return (rate: number, level: number) => {
+    src.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.11);
+    gain.gain.setTargetAtTime(level, ctx.currentTime, 0.042);
+  };
+}
+let driveLoop: ReturnType<typeof loop>,
+  pumpLoop: typeof driveLoop,
+  reverseLoop: typeof driveLoop;
 export function sound() {
   if (ctx) {
     ctx.resume();
@@ -22,11 +43,9 @@ export function sound() {
   echo.delayTime.value = 0.061;
   gain.gain.value = 0.08;
   master.connect(echo).connect(gain).connect(ctx.destination);
-  motor = ctx.createOscillator();
-  volume = ctx.createGain();
-  volume.gain.value = 0;
-  motor.connect(volume).connect(master);
-  motor.start();
+  driveLoop = loop(traction);
+  pumpLoop = loop(pump);
+  reverseLoop = loop(reverse);
 }
 export function tone(f: number, d = 0.12) {
   if (!ctx) return;
@@ -40,19 +59,6 @@ export function tone(f: number, d = 0.12) {
   o.start();
   o.stop(ctx.currentTime + d);
 }
-function voice(type: OscillatorType) {
-  const osc = ctx.createOscillator(),
-    gain = ctx.createGain();
-  gain.gain.value = 0;
-  osc.type = type;
-  osc.connect(gain).connect(master);
-  osc.start();
-  return (hz: number, amp: number) => {
-    osc.frequency.setTargetAtTime(hz, ctx.currentTime, 0.065);
-    gain.gain.setTargetAtTime(amp, ctx.currentTime, 0.045);
-  };
-}
-let voices: ReturnType<typeof voice>[] | undefined;
 export function engine(
   speed: number,
   lifting: boolean,
@@ -63,29 +69,17 @@ export function engine(
   down: boolean,
 ) {
   if (!ctx) return;
-  voices ??= [
-    voice("triangle"),
-    voice("sine"),
-    voice("triangle"),
-    voice("sine"),
-  ];
-  const [drive, inverter, pump, rubber] = voices;
   master.gain.setTargetAtTime(level, ctx.currentTime, 0.03);
   const rpm = Math.abs(speed + slip),
     load = throttle ? 1 : 0.48,
     moving = Math.min(1, rpm * 2);
-  const now = ctx.currentTime,
-    spin = Math.min(1, Math.abs(slip) / 4);
-  const base = 48 + rpm * 18;
-  volume.gain.setTargetAtTime(moving * (0.14 + 0.09 * mass), now, 0.06);
-  motor.frequency.setTargetAtTime(base, now, 0.095);
-  drive(base * 2.013, moving * 0.072 * load);
-  inverter(base * 4.98, moving * (0.04 + mass * 0.025) * load);
-  pump(123 + mass * 36 + 2 * Math.sin(now * 29), lifting && !down ? 0.096 : 0);
-  rubber(660 + rpm * 34 + 32 * Math.sin(now * 23), spin * 0.041);
+  const spin = Math.min(1, Math.abs(slip) / 4);
+  driveLoop(0.68 + rpm * 0.145, moving * (0.36 + 0.12 * mass) * load);
+  pumpLoop(down ? 0.64 : 1 - mass * 0.17, lifting ? (down ? 0.09 : 0.26) : 0);
+  reverseLoop(1, speed < -0.08 ? 0.18 : 0);
   road(115 + rpm * 48, Math.min(1, Math.abs(speed) / 4) * (0.55 + mass * 0.24));
   oil(down ? 1060 : 550 + mass * 200, lifting ? (down ? 0.16 : 0.3) : 0);
-  grip(1200 + 180 * Math.sin(now * 11), spin * 0.46);
+  grip(1200 + 180 * Math.sin(ctx.currentTime * 11), spin * 0.46);
 }
 let noise: AudioBuffer,
   road: ReturnType<typeof texture>,

@@ -1,4 +1,6 @@
 export const rows = [
+  [45, "Drzwi • Loft", [11]],
+  [47, "Drzwi • Klasyczne", [11]],
   [49, "Drzwi", [11]],
   [51, "Schody • Drabiny", [14]],
   [53, "Okna • Parapety", [12]],
@@ -27,6 +29,8 @@ const sections = [
     cap: 2.4,
     dimensions: [
       [2.24, 2.2],
+      [2.24, 2.2],
+      [2.24, 2.2],
       [2.24, 2.1],
       [2.24, 2.6],
       [2.14, 3.51],
@@ -35,7 +39,7 @@ const sections = [
   },
   {
     dir: 1,
-    offset: 5,
+    offset: 7,
     bays: 6,
     pitch: 2.7,
     cap: 1.8,
@@ -87,7 +91,7 @@ export const racks = aisles.flatMap((a) =>
       half = (a.bays * a.pitch) / 2;
     const x = side === 1 ? a.right + depth / 2 : a.left - depth / 2;
     const z = a.dir * (crossHalf + a.cap + half);
-    const levels = [49, 51, 52].includes(a.id) ? 3 : 4;
+    const levels = a.id <= 49 ? 2 : [51, 52].includes(a.id) ? 3 : 4;
     return {
       ...a,
       x,
@@ -100,25 +104,27 @@ export const racks = aisles.flatMap((a) =>
     };
   }),
 );
-export const slots = racks.flatMap((r) =>
-  Array.from({ length: r.bays * r.levels }, (_, i) => {
-    const b = Math.floor(i / r.levels),
-      l = i % r.levels;
-    const no = b + 1 + (r.side === 1 ? 0 : r.bays);
-    const type =
-      r.id === 58 && no === 4 ? 0 : r.types[(b + l) % r.types.length];
-    return {
-      x: r.x,
-      z: r.z + r.dir * ((b + 0.5) * r.pitch - r.half),
-      y: l * 1.65,
-      addr: r.id + "-" + String(no).padStart(2, "0") + "-" + l,
-      type,
-      filled:
-        l === r.levels - 1 ||
-        ((b + l + r.id) % 4 !== 0 && !(b === 3 && l === 0)),
-      rack: r,
-    };
-  }),
-);
+export const slots = racks
+  .filter((r) => r.id > 49)
+  .flatMap((r) =>
+    Array.from({ length: r.bays * (r.levels - 1) }, (_, i) => {
+      const b = Math.floor(i / (r.levels - 1)),
+        l = 1 + (i % (r.levels - 1));
+      const no = b + 1 + (r.side === 1 ? 0 : r.bays);
+      const type =
+        r.id === 58 && no === 4 ? 0 : r.types[(b + l) % r.types.length];
+      return {
+        x: r.x,
+        z: r.z + r.dir * ((b + 0.5) * r.pitch - r.half),
+        y: l * 1.65,
+        addr: r.id + "-" + String(no).padStart(2, "0") + "-" + l,
+        type,
+        filled:
+          l === r.levels - 1 ||
+          ((b + l + r.id) % 4 !== 0 && !(b === 3 && l === 1)),
+        rack: r,
+      };
+    }),
+  );
 const first = slots.find((s) => s.addr === "58-04-3")!;
 export const startPose = { x: first.x - 2.45, z: first.z };

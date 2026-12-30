@@ -23,7 +23,6 @@ export const renderer = new T.WebGLRenderer({
   }),
   camera = new T.PerspectiveCamera(44, 1, 0.04, 90),
   view = {
-    mode: 0,
     orbit: 0,
     pitch: 0.6,
     zoom: 1,
@@ -43,7 +42,7 @@ let oldLoad = t.load,
   count = -1,
   stock: T.Group[] = [],
   placed = -1;
-const iso = new T.OrthographicCamera(-1, 1, 1, -1, 0.05, 60);
+
 const target = new T.Vector3(),
   eye = new T.Vector3();
 // Keep the full row. Cut a feathered window through foreground stock only.
@@ -72,7 +71,7 @@ cutaway.onBeforeCompile = (shader) => {
  vec3 gap=worldPos-focus;
  float along=dot(gap,facing);
  float dist=length(gap-facing*along);
- if(radius>0. && along>0.45 && dist<radius && worldPos.y>.22){
+ if(radius>0. && along>0.35 && dist<radius && worldPos.y>.12){
  float a=smoothstep(radius*.72,radius,dist);
  if(a<fract(dot(floor(gl_FragCoord.xy),vec2(.75487766,.56984029)))+.001)discard;
  }`,
@@ -83,10 +82,14 @@ function markRow(g: T.Group) {
     if (child instanceof T.InstancedMesh) child.material = cutaway;
 }
 shelves.forEach(markRow);
+import { batch } from "./art";
+for (const w of [...walls, eastWall]) {
+  batch(w);
+  markRow(w);
+}
 export function render(menu: boolean, night: boolean, dt: number) {
-  const { mode, orbit, zoom } = view,
-    a = t.a + orbit,
-    f = t.a + t.d + orbit;
+  const { orbit, zoom } = view,
+    a = t.a + orbit;
   let ratio = innerWidth / innerHeight;
   if (view.quality === "AUTO")
     scale = clamp(
@@ -113,7 +116,7 @@ export function render(menu: boolean, night: boolean, dt: number) {
     renderer.setSize(innerWidth, innerHeight);
   }
   camera.aspect = ratio;
-  camera.fov = menu ? 39 : mode < 2 ? 48 : 78 * zoom;
+  camera.fov = menu ? 39 : 52;
   camera.setViewOffset(
     innerWidth,
     innerHeight,
@@ -131,11 +134,11 @@ export function render(menu: boolean, night: boolean, dt: number) {
     target.set(0, 1.07, 0.27);
     eye.set(4.75, 2.65, 3.48);
     if (ratio < 1.3) eye.multiplyScalar(1.45);
-  } else if (mode < 2) {
-    let d = mode ? 5 * zoom : 8,
-      azimuth = mode ? a : a + 0.79,
-      h = mode ? clamp(view.pitch - 0.29, 0.1, 1.15) : view.pitch;
-    target.set(t.x, 0.98 + t.h * 0.58, t.z);
+  } else {
+    let d = (6.2 + t.h * 0.64) * zoom,
+      azimuth = a,
+      h = clamp(view.pitch - 0.08, 0.15, 1.15);
+    target.set(t.x, 1.14 + t.h * 0.42, t.z);
     eye
       .set(
         -Math.sin(azimuth) * Math.cos(h),
@@ -144,29 +147,14 @@ export function render(menu: boolean, night: boolean, dt: number) {
       )
       .multiplyScalar(d)
       .add(target);
-  } else {
-    if (mode === 2)
-      eye.set(t.x - 0.65 * Math.sin(t.a), 1.74, t.z + 0.65 * Math.cos(t.a));
-    else fork.localToWorld(eye.set(0, 0.15, -0.17));
-    target.set(Math.sin(f), view.pitch - 0.65, -Math.cos(f)).add(eye);
   }
-  const current = menu ? -1 : mode;
-  const snap =
-    current !== lastMode || menu || mode > 1 || aim.distanceTo(target) > 5;
+  const current = menu ? -1 : floorState.walking ? 0 : 1;
+  const snap = current !== lastMode || menu || aim.distanceTo(target) > 5;
   lastMode = current;
   // Smooth the tracking point only. Interpolating camera positions cuts through the cab.
   aim.lerp(target, snap ? 1 : 1 - Math.exp(-dt * 12));
   cam.copy(eye).sub(target).add(aim);
-  walls.forEach(
-    (wall, i) =>
-      (wall.visible =
-        mode > 1 ||
-        menu ||
-        (cam.z - aim.z) * ((i ? 30 : -30) - aim.z) <= 0 ||
-        Math.abs(aim.z - (i ? 30 : -30)) > 12),
-  );
-  roof.visible = menu || mode >= 2;
-
+  roof.visible = true;
   camera.position.copy(cam);
   camera.lookAt(aim);
   sky.intensity = night ? 0.33 : 1.95;
@@ -174,23 +162,20 @@ export function render(menu: boolean, night: boolean, dt: number) {
   lamp.visible = view.light;
   beacon.visible = !view.flash || performance.now() % 800 < 560;
   inner.scale.y = 1 + t.h * 0.1;
-  const overheadView = !menu && mode === 0;
-  eastWall.visible = menu || mode >= 2 || cam.x < aim.x;
+
+  eastWall.visible = true;
   focus.value.copy(aim);
   facing.value.subVectors(cam, aim).normalize();
-  radius.value =
-    menu || mode > 1
-      ? 0
-      : floorState.walking
-        ? 1.52
-        : 2.85 + Math.min(1.65, t.h * 0.34);
+  radius.value = menu
+    ? 0
+    : floorState.walking
+      ? 1.52
+      : 1.68 + Math.min(1.58, t.h * 0.32);
   for (const { g, x, z, r } of storeParts)
-    g.visible = Math.hypot(x - aim.x, z - aim.z) < r + (mode > 0 ? 34 : 14);
+    g.visible = Math.hypot(x - aim.x, z - aim.z) < r + 48;
   for (const gate of gates)
     gate.frame.visible =
-      mode > 1 ||
-      Math.abs(aim.z - gate.z) > 2.8 ||
-      Math.abs(aim.x - gate.x) > 3;
+      Math.abs(aim.z - gate.z) > 2.8 || Math.abs(aim.x - gate.x) > 3;
   const outdoors = aim.z > 30;
   sky.intensity = night ? 0.46 : outdoors ? 2.36 : 1.85;
   sun.intensity = night ? 0.33 : outdoors ? 2.48 : 2.18;
@@ -198,14 +183,12 @@ export function render(menu: boolean, night: boolean, dt: number) {
   (scene.background as T.Color).set(night ? 0x192842 : 0xbad6ec);
   racks.forEach((r, i) => {
     const sign = shelves[i].getObjectByName("overhead");
-    if (sign) sign.visible = mode > 1 || menu;
+    if (sign) sign.visible = true;
     const distance = Math.hypot(
       r.x - aim.x,
       Math.max(0, Math.abs(r.z - aim.z) - r.half - r.cap),
     );
-    shelves[i].visible =
-      fallen.has(r) ||
-      distance < (mode === 0 && !menu ? Math.max(13, zoom * 13) : 27);
+    shelves[i].visible = true;
     footprints[i].visible = !menu && distance < 14;
   });
   if (
@@ -240,21 +223,6 @@ export function render(menu: boolean, night: boolean, dt: number) {
   });
   for (const p of staff) p.root.visible = !menu;
   if (menu) for (const c of customers) c.model.root.visible = false;
-  driver.visible = !floorState.walking && (mode !== 2 || menu);
-  body.children.forEach((m) => {
-    if (m instanceof T.Mesh && m.position.z > 0.8 && m.position.y > 1.55)
-      m.visible = menu || mode !== 2;
-  });
-  if (!menu && mode === 0) {
-    // Keep the apparent scale independent of distance along the aisle.
-    const half = Math.max(3.55, 2.8 / ratio) * zoom + t.h * 0.18;
-    iso.left = -half * ratio;
-    iso.right = half * ratio;
-    iso.top = half;
-    iso.bottom = -half;
-    iso.position.copy(cam).addScaledVector(facing.value, 4);
-    iso.lookAt(aim);
-    iso.updateProjectionMatrix();
-    renderer.render(scene, iso);
-  } else renderer.render(scene, camera);
+  driver.visible = !floorState.walking;
+  renderer.render(scene, camera);
 }

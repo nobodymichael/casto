@@ -11,10 +11,10 @@ Zatrzymaj wózek z widłami poniżej 42 cm. Wysiądź klawiszem F. Idź W do wej
 1. Przytrzymaj D do 90° i puść. Podnieś widły do 5,04 m. Przy końcu przytrzymaj lewy Shift, aby zwolnić hydraulikę.
 2. Przytrzymaj Shift i wjedź powoli klawiszem W. Hamuj spacją. Po komunikacie o wsunięciu wideł zatrzymaj wózek i unieś do około 5,20 m.
 3. Wycofaj się Shift + S, aż ładunek minie belkę i przegub wróci do około 90°. Zatrzymaj wózek. Przy zbyt dalekim wycofaniu skoryguj tor.
-4. Opuść widły do 0,25 m, wjedź ponownie z Shift + W w wolne miejsce i opuść do końca. Za odłożenie nieuszkodzonej palety otrzymasz 100 pkt.
+4. Opuść widły do 1,90 m, wjedź ponownie z Shift + W w wolne miejsce 58-04-1 i opuść paletę na belkę. Za odłożenie nieuszkodzonej palety otrzymasz 100 pkt.
 5. Wycofaj widły przed wyprostowaniem przegubu klawiszem X.
 
-Po puszczeniu gazu wózek toczy się. Bez Shift pełny skręt pozwala obracać się wokół tylnej osi. W ASSIST przytrzymaj Shift podczas pracy bokiem, aby układ korygował przegub. Wysoko uniesiony ładunek rozkołysze maszt podczas przyspieszania, hamowania i zmiany kierunku. W trybie REALISTIC utrzymujesz kierunek wideł ręczną korektą kąta przegubu. Akumulator uzupełnisz w strefie Ładowanie na południu hali. Terminal pozwala upuścić ładunek. Upadek powyżej 30 cm uszkadza towar.
+Po puszczeniu gazu wózek toczy się. Bez Shift pełny skręt pozwala obracać się wokół punktu przesuniętego w bok o 22 cm od środka tylnej osi. W ASSIST przytrzymaj Shift podczas pracy bokiem, aby układ korygował przegub. Wysoko uniesiony ładunek rozkołysze maszt podczas przyspieszania, hamowania i zmiany kierunku. W trybie REALISTIC utrzymujesz kierunek wideł ręczną korektą kąta przegubu. Akumulator uzupełnisz w strefie Ładowanie na południu hali. Terminal pozwala upuścić ładunek. Upadek powyżej 30 cm uszkadza towar.
 
 ## Sterowanie
 
@@ -25,7 +25,7 @@ Po puszczeniu gazu wózek toczy się. Bez Shift pełny skręt pozwala obracać s
 | Lewy Shift | Wolny podjazd, precyzyjny skręt i podnoszenie |
 | A, D, X | Przegub i prostowanie |
 | Strzałki, Q/E | Podnoszenie, przesuw boczny, pochylenie |
-| C, przeciąganie, kółko | ISO, TPP, FPV, FORK, obrót i zoom |
+| Przeciąganie, kółko | TPP, obrót i zoom |
 | H, L, B | Klakson, reflektor, kogut |
 | M, Tab, Esc | Mapa, terminal, pauza |
 | R przez 1,3 s | Powrót do pozycji początkowej |
@@ -61,7 +61,7 @@ GitHub Pages publikuje katalog główny gałęzi main. Przed wysłaniem zmian ur
 
 Jednostka świata odpowiada metrowi. src/map.ts określa alejki, strefy i adresy. src/products.ts zawiera asortyment, masy, kolory oraz szerokości. src/art.ts odpowiada za proceduralne regały i ładunki, src/truck.ts za pojazd, src/sim.ts za ruch i kontakty, src/view.ts za kamery, a src/main.ts za przebieg gry i HUD.
 
-Układ odtworzono na podstawie fragmentu PRZED i zdjęć. W górnej części mapy znajdują się alejki 49–57, a w dolnej 52–60. Przejazdy poszerzono względem planu dla łatwiejszego manewrowania. Długości przęseł, szerokość głównego ciągu, pozycje stref pomocniczych oraz adresy paletowe są oszacowane. Regały przy prawej ścianie są podzielone na dwie sekcje. Parametry znajdują się w src/map.ts. Każda alejka ma osobną numerację obu stron. W pierwszej kolejności numerowane są przęsła po prawej stronie mapy od głównego ciągu w kierunku końca alejki. Widok ISO oraz sterowanie dotykowe opracowano na podstawie później dostarczonego zrzutu gry. Wózek jest autorską interpretacją [elektrycznej serii Aisle Master](https://aisle-master.com/products/ac-electric-aisle-master/). Model wykorzystuje napęd wzdłuż osi przedniej sekcji i obrót nadwozia wyznaczony przez rozstaw osi. Rozstaw, geometria, punkt obrotu i parametry hydrauliki są przybliżone. To gra rekreacyjna, nie materiał szkoleniowy.
+Układ odtworzono na podstawie fragmentu PRZED i zdjęć. W górnej części mapy znajdują się alejki 45–57, a w dolnej 52–60. Przejazdy poszerzono względem planu dla łatwiejszego manewrowania. Długości przęseł, szerokość głównego ciągu, pozycje stref pomocniczych oraz adresy paletowe są oszacowane. Regały przy prawej ścianie są podzielone na dwie sekcje. Parametry znajdują się w src/map.ts. Każda alejka ma osobną numerację obu stron. W pierwszej kolejności numerowane są przęsła po prawej stronie mapy od głównego ciągu w kierunku końca alejki. Sterowanie dotykowe opracowano na podstawie później dostarczonego zrzutu gry. Wózek jest autorską interpretacją [elektrycznej serii Aisle Master](https://aisle-master.com/products/ac-electric-aisle-master/). Model wykorzystuje napęd wzdłuż osi przedniej sekcji i obrót nadwozia wyznaczony przez rozstaw osi. Rozstaw, geometria, punkt obrotu i parametry hydrauliki są przybliżone. To gra rekreacyjna, nie materiał szkoleniowy.
 
 Kolizje są uproszczone. Ładunki mają prostokątne obrysy, a przy upuszczeniu spadają z przyspieszeniem 9,81 m/s². Kamera wycina fragment regału zasłaniający operatora. Zdarzenia radiowęzła są tekstowe z sygnałem. Sprzętowe wyniki FPS na telefonach wymagają pomiaru na urządzeniach.
 
@@ -82,3 +82,10 @@ Naciśnij P lub dotknij żółtego przycisku Ładunki. Zatrzymaj wózek, wyrówn
 Demolka wyłącza interwencje BHP i ułatwia przewracanie regałów. W tym trybie otrzymujesz 100 pkt za przewrócenie regału oraz punkty odpowiadające energii uderzenia uszkodzonej palety w kJ. Gra liczy energię z masy i prędkości pionowej. Odłamki są efektem wizualnym.
 
 W ustawieniach grafiki można przełączać tryb PIXEL oraz zwykłe skalowanie. Efekty dźwiękowe są generowane w Web Audio. Test sterowania i punktacji uruchamia polecenie node sandbox-test.mjs po npm run pages i uruchomieniu npm run preview. Test node audio-test.mjs zapisuje próbkę efektów dźwiękowych w /tmp/casto-audio.wav.
+
+
+## Ekspozycje i wózek
+
+Alejki 45, 47 i 49 mają dwa poziomy wystawowe bez adresów paletowych. W pozostałych alejkach poziom 0 jest przeznaczony na sprzedaż. Po prawej od 55 stoi stolarnia z paletami OSB. Przy bramie jest ekspozycja płyt 2800 × 2070 mm. Płyty GK znajdują się przy kasie. Nazwy serii i znaki graficzne wymyślono na potrzeby gry.
+
+Przegub ma osobne odległości do tylnej i przedniej osi (1,57 i 0,22 m). Przy bardzo małej prędkości model dopuszcza boczne szorowanie opon. Jedyną kamerą jazdy jest TPP. Napęd, hydraulika i puls cofania wykorzystują przetworzone próbki z efektu wygenerowanego w Sound.

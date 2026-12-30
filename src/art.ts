@@ -1,7 +1,7 @@
 import { concrete } from "./surface";
 import * as T from "three";
 import { crossHalf, wallX, racks, zones } from "./map";
-import { goods, width } from "./products";
+import { brands, goods, width } from "./products";
 export const scene = new T.Scene(),
   sky = new T.HemisphereLight(0xfffaff, 0xb4abb0, 1.9),
   sun = new T.DirectionalLight(0xffefd6, 2);
@@ -78,6 +78,26 @@ export function sign(
   a.fillStyle = fg;
   a.textAlign = "center";
   a.textBaseline = "middle";
+  const mark = brands.findIndex((b) => t.startsWith(b[0]));
+  if (mark >= 0) {
+    const u = cv.height / 8;
+    a.save();
+    a.translate(13, 0);
+    a.scale(u, u);
+    const paths = [
+      "M0 7V1L5 0V8ZM5.8 1H7V7H5.8Z",
+      "M0 5L3 0H7L4 5ZM1 6H5L7 3V8H1Z",
+      "M4 0Q11 8 4 8Q-3 8 4 0Z",
+      "M0 2L4 0L8 2L4 4ZM0 4L4 6L8 4V6L4 8L0 6Z",
+    ];
+    a.fill(new Path2D(paths[mark]));
+    a.fillStyle = bg;
+    a.fillRect(2.6, 4, 0.9, 1.3);
+    a.restore();
+    a.translate(39, 0);
+    a.scale(0.92, 1);
+    t = t.slice(1).trim();
+  }
   let lines = t.split("|");
   lines.forEach((s, i) => {
     a.font =
@@ -139,7 +159,7 @@ batch(hall);
 export const shelves = racks.map((r) => {
   let g = group(scene, r.x, 0, r.z),
     s = r.dir;
-  const height = r.levels === 3 ? 4.5 : 6;
+  const height = r.id <= 49 ? 4.7 : r.levels === 3 ? 4.5 : 6;
   const edge = r.depth / 2 - 0.04;
   const capZ = -s * (r.half + r.cap / 2);
   box(g, 0xb87e43, 0, 0.86, capZ, r.depth - 0.015, 1.72, r.cap - 0.05);
@@ -163,13 +183,22 @@ export const shelves = racks.map((r) => {
       box(g, yellow, a * edge, 0.26, z, 0.16, 0.52, 0.17);
     }
     for (let i = 1; i < r.levels; i++) {
-      box(g, 0xa2acb3, a * edge, i * 1.65 - 0.09, 0, 0.08, 0.18, r.half * 2);
+      box(
+        g,
+        0xa2acb3,
+        a * edge,
+        i * (r.id <= 49 ? 2.36 : 1.65) - 0.09,
+        0,
+        0.08,
+        0.18,
+        r.half * 2,
+      );
       for (let b = 0; b < r.bays; b++)
         box(
           g,
           yellow,
           a * (edge + 0.046),
-          i * 1.65 - 0.09,
+          i * (r.id <= 49 ? 2.36 : 1.65) - 0.09,
           r.posts[b] + r.pitch / 2,
           0.02,
           0.13,
@@ -210,7 +239,74 @@ export const shelves = racks.map((r) => {
     );
   }
   for (let i = 1; i < r.levels; i++)
-    box(g, 0x6a7280, 0, i * 1.65 - 0.07, 0, r.depth - 0.08, 0.12, r.half * 2);
+    box(
+      g,
+      0x6a7280,
+      0,
+      i * (r.id <= 49 ? 2.36 : 1.65) - 0.07,
+      0,
+      r.depth - 0.08,
+      0.12,
+      r.half * 2,
+    );
+  const face = -r.side,
+    front = face * edge;
+  for (let b = 0; b < r.bays; b++) {
+    const z = r.posts[b] + r.pitch / 2;
+    if (r.id <= 49) {
+      for (let floor = 0; floor < 2; floor++)
+        for (let k = -1; k <= 1; k++) {
+          const u = z + k * 0.877,
+            y = 1.125 + floor * 2.36;
+          const wood = [0xd5a262, 0x684530, 0xf6f0dd, 0x363741, 0x94582f][
+            (b * 3 + k + floor + r.id) % 5
+          ];
+          box(g, 0x282e37, front * 0.62, y, u, 0.14, 2.2, 0.87);
+          box(g, wood, front * 0.79, y, u, 0.083, 2.09, 0.79);
+          for (const h of [-0.47, 0.47]) {
+            box(
+              g,
+              r.id === 45 ? 0x93bed1 : 0x432d24,
+              front * 0.9,
+              y + h,
+              u,
+              0.021,
+              0.81,
+              0.61,
+            );
+            if (r.id !== 45)
+              box(g, wood, front * 0.94, y + h, u, 0.02, 0.78, 0.58);
+          }
+          box(g, 0xefbc56, front, y - 0.1, u + 0.24, 0.11, 0.06, 0.17);
+          box(g, yellow, front, y + 0.79, u - 0.19, 0.04, 0.16, 0.22);
+        }
+    } else {
+      const color = goods[r.types[b % r.types.length]][2];
+      for (let j = 0; j < 3; j++) {
+        box(g, 0xc3cdd5, 0, 0.09 + 0.49 * j, z, r.depth, 0.065, r.pitch - 0.11);
+        for (let k = -3; k <= 3; k++) {
+          const u = z + k * 0.35,
+            y = 0.321 + 0.49 * j;
+          box(g, 0xefe9dc, front * 0.59, y, u, 0.33, 0.365, 0.303);
+          box(g, color, front * 0.59, y, u, 0.342, 0.21, 0.309);
+          box(g, yellow, front, y - 0.224, u, 0.046, 0.09, 0.157);
+        }
+      }
+    }
+  }
+  const [logo, brand, product, color] =
+    brands[r.id <= 49 ? 0 : [55, 58].includes(r.id) ? 1 : r.id === 56 ? 2 : 3];
+  sign(
+    g,
+    logo + "  " + brand + "   /   " + product,
+    front * 1.04,
+    r.id <= 49 ? 2.26 : 1.56,
+    0,
+    2.56,
+    0.23,
+    (face * Math.PI) / 2,
+    color,
+  );
   if (r.side === 1)
     sign(
       g,

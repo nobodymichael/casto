@@ -60,7 +60,7 @@ function visitor(x: number, z: number, color: number) {
 }
 export const customers = [
   ...aisles.map((a) => ({ x: (a.left + a.right) / 2, dir: a.dir, id: a.id })),
-  ...[-24, -30, -37, -44].map((x) => ({ x, dir: -1, id: 0 })),
+  ...[-34, -38, -42, -47].map((x) => ({ x, dir: -1, id: 0 })),
 ].map(({ x, dir, id }, i) => ({
   model: visitor(
     x,

@@ -199,16 +199,40 @@ function counter(g: typeof desk, x: number, z: number, label: string) {
 }
 counter(desk, -3.6, 28.9, "KASA BUDOWLANA");
 batch(desk);
-const saw = section(-7, -27, 9);
-counter(saw, -4, -27.9, "STOLARNIA");
-obstacle(-9, -27.5, 5, 1.7);
-box(saw, blue, -9, 1.65, -27.5, 5, 3.3, 0.32);
+const saw = section(7, -27, 10);
+counter(saw, 5.55, -28.95, "STOLARNIA");
+obstacle(8.65, -28.8, 3, 1.3);
+box(saw, blue, 8.65, 1.65, -28.8, 3, 3.3, 0.32);
+for (let j = 0; j < 7; j++)
+  box(saw, 0xd89953, 7.36 + j * 0.43, 1.4, -28.55, 0.406, 2.64, 0.18);
+for (const x of [7.23, 8.4, 8.7, 10])
+  box(saw, metal, x, 1.65, -28.35, 0.08, 3.35, 0.17);
+box(saw, yellow, 8.55, 1.41, -28.21, 0.64, 0.65, 0.25);
+sign(saw, "CIĘCIE DREWNA", 8.6, 3.85, -28.5, 3.6, 0.68, 0, "#005cad");
+obstacle(-4, -29, 3.15, 1.4);
+for (const x of [-5.5, -2.5]) box(saw, metal, x, 1.62, -29, 0.11, 3.24, 1.4);
 for (let j = 0; j < 9; j++)
-  box(saw, 0xd89953, -11 + j * 0.5, 1.4, -27.22, 0.47, 2.64, 0.18);
-for (let x of [-11.2, -9, -8.6, -6.8])
-  box(saw, metal, x, 1.65, -27, 0.08, 3.35, 0.17);
-box(saw, yellow, -8.8, 1.41, -26.84, 0.64, 0.65, 0.25);
-sign(saw, "←  CIĘCIE DREWNA", -9, 3.97, -27.42, 5, 0.96, 0, "#005cad");
+  box(
+    saw,
+    [0xf4eee3, 0x966546, 0xc79462][j % 3],
+    -4,
+    1.09,
+    -29.54 + j * 0.132,
+    2.8,
+    2.07,
+    0.116,
+  );
+sign(
+  saw,
+  "PŁYTY MEBLOWE • 2800 × 2070 mm",
+  -4,
+  2.62,
+  -28.29,
+  3,
+  0.48,
+  0,
+  "#005cad",
+);
 batch(saw);
 export const departments = [
   "FARBY",
@@ -219,7 +243,7 @@ export const departments = [
   "ELEKTRYKA",
 ];
 for (let j = 0; j < 6; j++) {
-  const x = -27 - 7 * (j % 3),
+  const x = j < 3 ? -36 - 4.5 * j : -27 - 7 * (j % 3),
     z = j < 3 ? -12 : 12;
   const g = section(x, z, 13);
   obstacle(x, z, 1.9, 17);

@@ -1,3 +1,4 @@
+import { burst, fragments } from "./burst";
 import { onFloor, floorState, resetFloor, humanAt, aisleAt } from "./floor";
 import { boundary, secured } from "./store";
 import { drive, flex, rest, controls } from "./dynamics";
@@ -83,6 +84,8 @@ export function reset() {
   controls.turn = 0;
   controls.pedal = 1;
   falling.clear();
+  fragments(2);
+  sandbox.points = 0;
   fallen.clear();
   resetPatrol();
   resetFloor();
@@ -213,6 +216,11 @@ function gravity(dt: number) {
     p.y = Math.max(f.floor, p.y - f.speed * dt);
     p.g.position.y = p.y;
     if (p.y === f.floor) {
+      if (f.speed > 2.42) {
+        burst(p, f.speed);
+        if (sandbox.chaos)
+          sandbox.points += Math.round((0.5 * p.kg * f.speed * f.speed) / 1000);
+      }
       falling.delete(p);
       draw(p);
       t.placed++;
@@ -251,6 +259,49 @@ function overlap(p: Load, q: Load) {
 }
 function rackOf(q: Load) {
   return racks.find((r) => abs(r.x - q.x) < 0.7 && abs(r.z - q.z) < r.half);
+}
+export const sandbox = { chaos: false, points: 0 };
+export function clearWrecks() {
+  for (const p of [...items]) {
+    if (!p.broken || p === t.load || falling.has(p)) continue;
+    items.splice(items.indexOf(p), 1);
+    scene.remove(p.g);
+    for (const m of p.g.children) if ("dispose" in m) (m as any).dispose();
+  }
+  fallen.clear();
+}
+export function supply(i: number) {
+  if (floorState.walking || t.load || abs(t.v) > 0.08)
+    return "Zatrzymaj wózek i zwolnij widły";
+  if (abs(t.tilt) > 0.03) return "Wyrównaj maszt";
+  const a = t.a + t.d;
+  const p = spawn(
+    i,
+    t.x + sin(a) * 1.29 + cos(a) * t.shift,
+    t.z - cos(a) * 1.29 + sin(a) * t.shift,
+    Math.max(0, t.h - 0.09),
+    a,
+  );
+  t.load = p;
+  if (
+    blocked() ||
+    humanAt(p.x, p.z, p.w / 2) ||
+    racks.some(
+      (r) =>
+        abs(p.x - r.x) <
+          r.depth / 2 + (abs(cos(a)) * p.w) / 2 + abs(sin(a)) * 0.49 &&
+        abs(p.z - r.z) < r.half + p.w / 2,
+    )
+  ) {
+    items.pop();
+    for (const m of p.g.children) if ("dispose" in m) (m as any).dispose();
+    scene.remove(p.g);
+    t.load = null;
+    return "Brak miejsca • wyjedź na otwartą przestrzeń";
+  }
+  offset = fork.worldToLocal(new Vector3(p.x, p.y, p.z));
+  relative = 0;
+  return goods[i][0] + " • " + p.kg + " kg";
 }
 function blocked() {
   let a = t.a + t.d,
@@ -378,6 +429,7 @@ function blocked() {
 const input = (k: string) => Number(keys.has(k));
 export function step(dt: number) {
   if (dt <= 0) return;
+  fragments(dt);
   gravity(dt);
   advanceFalls(dt);
   onFloor(t, dt, keys, items);
@@ -392,12 +444,14 @@ export function step(dt: number) {
   const high = !!t.load && t.h > 1.5 && abs(t.v) > 0.08;
   const working = aisle && !closed && t.h > 2 && keys.has("ArrowUp");
   const unsafe = high || working || abs(t.v) > 3.5;
-  floorState.watch = unsafe && distance < 7 && !closed ? 1 : 0;
+  floorState.watch =
+    !sandbox.chaos && unsafe && distance < 7 && !closed ? 1 : 0;
   if (floorState.watch || t.warning) {
     bhp.root.rotation.y = Math.atan2(t.x - guard.x, t.z - guard.z);
     bhp.arms[0].rotation.x = -1.52;
   }
   if (
+    !sandbox.chaos &&
     !closed &&
     unsafe &&
     distance < 5.5 &&
@@ -485,7 +539,9 @@ export function step(dt: number) {
     t.load = q;
   }
   t.h = clamp(
-    t.h + lift * dt * (input("ShiftLeft") ? 0.17 : 1.05),
+    t.h +
+      ((lift * dt) / (1 + (t.load && t.load.i >= 17 ? mass * 0.28 : 0))) *
+        (input("ShiftLeft") ? 0.17 : 1.05),
     0.065,
     5.55,
   );
@@ -494,9 +550,9 @@ export function step(dt: number) {
   if (collision) {
     const energy = 0.5 * (1 + mass * 0.45) * t.v * t.v;
     const down =
-      t.real &&
+      (t.real || sandbox.chaos) &&
       typeof collision === "object" &&
-      energy > 8 &&
+      energy > (sandbox.chaos ? 1 : 8) &&
       topple(collision, energy);
     if (t.load && !old.load) {
       Object.assign(t.load, prior);

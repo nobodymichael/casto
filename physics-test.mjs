@@ -29,6 +29,12 @@ try {
   for (const scenario of process.argv.length > 2
     ? process.argv.slice(2)
     : [
+        "load17",
+        "load18",
+        "load19",
+        "load20",
+        "load21",
+        "chaos",
         "exit",
         "walk",
         "parking",

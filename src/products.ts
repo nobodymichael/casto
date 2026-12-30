@@ -16,5 +16,11 @@ export const goods = [
   ["Drabiny", 180, 0xa0abb4],
   ["Blacha", 560, 0x72889a],
   ["Papa", 430, 0x434956],
+  ["OSB XXL", 920, 0xd69549],
+  ["Drzwi dębowe", 540, 0x924e26],
+  ["Beton • 64 worki", 1600, 0x1571cc],
+  ["Wiadra farby", 720, 0x02abb2],
+  ["Grunt • kanistry", 480, 0xf79014],
 ] as const;
-export const width = (i: number) => ([4, 5, 11, 14, 15].includes(i) ? 2 : 1.2);
+export const width = (i: number) =>
+  i === 17 ? 2.5 : i === 18 ? 2.14 : [4, 5, 11, 14, 15].includes(i) ? 2 : 1.2;

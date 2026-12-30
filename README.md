@@ -74,3 +74,11 @@ Szymon w szelkach stoi przy dostawach. Inspektor BHP patroluje główny ciąg or
 Przed alejką 58 znajduje się kasa budowlana i automatyczna brama na parking. Kamil stoi przy palarni. Po drugiej stronie hali za alejką 55 znajdziesz siwego Marcina w stolarni i bramę na zaplecze. Pozostałe działy sklepu znajdują się na zachód od alejek budowlanych. Rozmieszczenie obiektów poza działem budowlanym jest orientacyjne.
 
 Test scenariuszy fizycznych uruchom poleceniem node physics-test.mjs. Test tworzy własną scenę w Chromium i sprawdza nachylenie, upadek, kontrolę BHP oraz przewrócenie regału.
+
+## Sandbox i Demolka
+
+Naciśnij P lub dotknij żółtego przycisku Ładunki. Zatrzymaj wózek, wyrównaj maszt i wybierz towar. OSB XXL ma 2,50 m szerokości, pakiet drzwi 2,14 m, a 64 worki betonu ważą 1600 kg. Dostępne są też wiadra farby, kanistry gruntu i puste europalety. Zrzucaj ładunek klawiszem Z lub przyciskiem w menu P. Opcja sprzątania usuwa uszkodzone palety i przywraca regały.
+
+Demolka wyłącza interwencje BHP i ułatwia przewracanie regałów. W tym trybie otrzymujesz 100 pkt za przewrócenie regału oraz punkty odpowiadające energii uderzenia uszkodzonej palety w kJ. Gra liczy energię z masy i prędkości pionowej. Odłamki są efektem wizualnym.
+
+W ustawieniach grafiki można przełączać tryb PIXEL oraz zwykłe skalowanie. Efekty dźwiękowe są generowane w Web Audio. Test sterowania i punktacji uruchamia polecenie node sandbox-test.mjs po npm run pages i uruchomieniu npm run preview. Test node audio-test.mjs zapisuje próbkę efektów dźwiękowych w /tmp/casto-audio.wav.

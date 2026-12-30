@@ -1,6 +1,16 @@
 import { board, person, customers, floorState, toggleBarrier } from "./floor";
 import { gates, secured } from "./store";
-import { t, items, step, spawn, reset, keys, drop } from "./sim";
+import {
+  t,
+  items,
+  step,
+  spawn,
+  reset,
+  keys,
+  drop,
+  supply,
+  sandbox,
+} from "./sim";
 import { render, view } from "./view";
 import { bhp } from "./people";
 import { fallen } from "./impact";
@@ -16,6 +26,27 @@ export function run(test: string) {
   keys.clear();
   view.zoom = 0.92;
   const show = () => render(false, false, 0.4);
+  if (test.startsWith("load")) {
+    const id = Number(test.slice(4));
+    view.quality = "PIXEL";
+    const result = supply(id);
+    const p = t.load;
+    if (!p) return result;
+    advance(95, "ArrowUp");
+    show();
+    if (p.y < 0.9) return "stuck " + p.y;
+    drop();
+    advance(80);
+    return p.broken && p.y === 0 && !t.load;
+  }
+  if (test === "chaos") {
+    sandbox.chaos = true;
+    const rack = racks.find((r) => r.id === 58 && r.side === 1)!;
+    Object.assign(t, { x: rack.x, z: 25.8, v: 4 });
+    advance(200, "KeyW");
+    sandbox.chaos = false;
+    return fallen.has(rack);
+  }
   if (test === "exit") {
     board(t, items);
     const client = customers.find((c) => c.id === 58)!;

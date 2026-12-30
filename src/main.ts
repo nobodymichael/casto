@@ -21,14 +21,17 @@ import {
   items,
   at,
   spawn,
+  supply,
+  clearWrecks,
+  sandbox,
   drop,
   clamp,
   rad,
 } from "./sim";
 import { aisles, startPose, racks, slots, zones } from "./map";
-import { goods } from "./products";
+import { goods, width } from "./products";
 import { view, render, renderer } from "./view";
-import { sound, tone, engine } from "./audio";
+import { sound, tone, engine, impact } from "./audio";
 import { body } from "./truck";
 import { scene } from "./art";
 import * as T from "three";
@@ -48,7 +51,7 @@ const icon = (i: number) =>
 const pref = {
   sound: 0.38,
   opacity: 0.85,
-  quality: "AUTO",
+  quality: "PIXEL",
   real: false,
   best: 0,
   total: 0,
@@ -169,7 +172,10 @@ function settings() {
             ? '<select id="' +
               k +
               '">' +
-              (i ? ["ASSIST", "REALISTIC"] : ["AUTO", "LOW", "MEDIUM", "HIGH"])
+              (i
+                ? ["ASSIST", "REALISTIC"]
+                : ["PIXEL", "AUTO", "LOW", "MEDIUM", "HIGH"]
+              )
                 .map((v) => "<option>" + v + "</option>")
                 .join("") +
               "</select>"
@@ -200,6 +206,7 @@ function settings() {
 function start(m: string, from = 405, to = 900) {
   if (m !== "Wyzwania") stage = 0;
   mode = m;
+  sandbox.chaos = false;
   score = 0;
   minutes = from;
   end = to;
@@ -220,7 +227,10 @@ function assign() {
   source = undefined;
   dest = undefined;
   task = "Swobodna jazda • TAB — terminal";
-  if (mode === "Sandbox") return;
+  if (mode === "Sandbox") {
+    task = "P • Ładunki";
+    return;
+  }
   if (mode === "Wyzwania" && stage === 2) {
     task = "Zaparkuj prosto w strefie Parking";
     return;
@@ -435,12 +445,67 @@ function map() {
   );
   button("Wróć", hud);
 }
+function cargo() {
+  panel(
+    "Palety • sandbox",
+    "<p>Wybierz towar na widły. Unieś i zrzuć klawiszem Z. W trybie demolki BHP nie zatrzymuje jazdy, a regały łatwiej przewrócić. Zdobądź 100 pkt za regał i 1 pkt za każdy kJ energii upadku.</p>",
+  );
+  const sheet = ui.querySelector("article")!;
+  sheet.classList.add("cargo");
+  if (t.load)
+    button(
+      "Zrzuć • " + goods[t.load.i][0],
+      () => {
+        drop();
+        hud();
+      },
+      0,
+    );
+  else
+    for (const i of [17, 18, 19, 20, 21, 13]) {
+      const [name, kg, color] = goods[i];
+      button(
+        '<i style="background:#' +
+          color.toString(16).padStart(6, "0") +
+          '"></i>' +
+          name +
+          "<small>" +
+          kg +
+          " kg · " +
+          width(i).toFixed(2) +
+          " m</small>",
+        () => {
+          const result = supply(i);
+          hud();
+          message(result);
+        },
+      );
+    }
+  button("Posprzątaj zniszczenia", () => {
+    clearWrecks();
+    hud();
+  });
+  button("Demolka • " + (sandbox.chaos ? "WŁ." : "WYŁ."), () => {
+    sandbox.chaos = !sandbox.chaos;
+    if (sandbox.chaos) t.warning = 0;
+    cargo();
+  });
+  button("Wróć", hud);
+}
 function action(k: string) {
   if (k === "Escape") {
     if (mode) paused ? hud() : pause();
     return;
   }
   if (!mode) return;
+  if (mode === "Sandbox" && k === "KeyP") {
+    paused ? hud() : cargo();
+    return;
+  }
+  if (mode === "Sandbox" && k === "KeyZ" && !paused && !floorState.walking) {
+    drop();
+    return;
+  }
   if (k === "Tab" || k === "KeyM") {
     paused ? hud() : k === "Tab" ? terminal() : map();
     return;
@@ -513,6 +578,10 @@ function hud() {
       )
       .join("") +
     "</div>";
+  if (mode === "Sandbox" && !floorState.walking) {
+    get("task").outerHTML =
+      '<button data-k="KeyP" id="task">P • Ładunki</button>';
+  }
   get("rail").style.display = floorState.walking ? "flex" : "none";
   get("board").textContent = floorState.walking ? "F · Wsiądź" : "F · Wysiądź";
   get("cam").style.display = floorState.walking ? "none" : "flex";
@@ -635,6 +704,7 @@ function loop(now: number) {
   }
   if (!paused) {
     const incidents = fallen.size,
+      points = sandbox.points,
       checks = t.inspections;
     let h = t.hit,
       p = t.placed;
@@ -646,10 +716,13 @@ function loop(now: number) {
       message("BHP • " + floorState.violation + " • −50 pkt");
     }
     if (fallen.size > incidents) {
-      score -= 100;
-      tone(52, 0.9);
-      tone(147, 0.6);
-      message("Regał przewrócony • naprawa w terminalu • −100 pkt");
+      score += sandbox.chaos ? 100 : -100;
+      impact(2);
+      message(
+        sandbox.chaos
+          ? "Demolka • regał +100 pkt"
+          : "Regał przewrócony • naprawa w terminalu • −100 pkt",
+      );
     }
     hold = !floorState.walking && keys.has("KeyR") ? hold + dt : 0;
     if (hold > 1.3) {
@@ -669,9 +742,15 @@ function loop(now: number) {
       });
       hold = 0;
     }
-    if (t.placed !== p) tone(120);
+    if (sandbox.points > points) {
+      const bonus = sandbox.points - points;
+      score += bonus;
+      message("Uderzenie • " + bonus + " kJ • +" + bonus + " pkt");
+      impact(1.45);
+    } else if (t.placed !== p) impact(0.65);
     if (now > beep && (t.v < -0.05 || h !== t.hit)) {
-      tone(h !== t.hit ? 68 : 960);
+      if (h !== t.hit) impact(1);
+      else tone(780, 0.18);
       beep = now + 700;
     }
     check();
@@ -694,7 +773,8 @@ function loop(now: number) {
           Math.abs(s.x - t.x) < 3 &&
           Math.abs(s.y + 0.1 - t.h) < 0.24,
       );
-      get("task").textContent = task;
+      get("task").textContent =
+        mode === "Sandbox" && sandbox.chaos ? "P • Demolka" : task;
       get("cam").textContent = cams[view.mode];
       get("hint").textContent = t.warning
         ? "BHP • " + floorState.violation + " • −50 pkt"
@@ -783,6 +863,8 @@ function loop(now: number) {
     pref.sound,
     paused ? 0 : t.slip,
     !paused && (keys.has("KeyW") || keys.has("KeyS")),
+    (t.load?.kg || 0) / 1600,
+    keys.has("ArrowDown"),
   );
   rubber(paused ? 0 : dt, !mode);
   render(!mode, mode === "Nocka", dt);

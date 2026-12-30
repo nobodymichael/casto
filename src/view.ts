@@ -19,7 +19,7 @@ import { racks } from "./map";
 import { t, items, clamp, falling } from "./sim";
 import { beacon, lamp, fork, inner, body } from "./truck";
 export const renderer = new T.WebGLRenderer({
-    antialias: !matchMedia("(pointer:coarse)").matches,
+    antialias: false,
   }),
   camera = new T.PerspectiveCamera(44, 1, 0.04, 90),
   view = {
@@ -100,6 +100,12 @@ export function render(menu: boolean, night: boolean, dt: number) {
       : ({ LOW: 0.65, MEDIUM: 1, HIGH: 1.6 } as Record<string, number>)[
           view.quality
         ];
+  const pixel = view.quality === "PIXEL";
+  if (pixel) res = Math.min(1, Math.max(288 / innerHeight, 540 / innerWidth));
+  renderer.domElement.style.imageRendering = pixel ? "pixelated" : "auto";
+  renderer.domElement.style.filter = pixel
+    ? "contrast(1.09) saturate(1.28)"
+    : "none";
   let key = [innerWidth, innerHeight, res].join();
   if (key !== last) {
     last = key;

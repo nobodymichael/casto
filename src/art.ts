@@ -15,7 +15,7 @@ export function batch(g:T.Group){
  const parts=g.children.filter((m):m is T.Mesh=>m instanceof T.Mesh&&m.geometry===geo)
  if(!parts.length)continue
  let inst=new T.InstancedMesh(geo,new T.MeshLambertMaterial(),parts.length)
- parts.forEach((m,i)=>{m.updateMatrix();inst.setMatrixAt(i,m.matrix);inst.setColorAt(i,m.material.color);g.remove(m)})
+ parts.forEach((m,i)=>{m.updateMatrix();inst.setMatrixAt(i,m.matrix);inst.setColorAt(i,(m.material as T.MeshLambertMaterial).color);g.remove(m)})
  g.add(inst)
  }}
 export function sign(g:T.Group,t:string,x:number,y:number,z:number,w:number,h:number,angle=0,bg='#20232c',fg='white'){
@@ -25,7 +25,7 @@ export function sign(g:T.Group,t:string,x:number,y:number,z:number,w:number,h:nu
  let m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(cv)}));g.add(m);m.position.set(x,y,z);m.rotation.y=angle;return m
 }
 const hall=group(scene),yellow=0xffbf09,dark=0x323944
-box(hall,0xb4b1a9,-2,-.11,0,32,.2,38)
+box(hall,0x969899,-2,-.11,0,32,.2,38)
 for(let i=-16;i<=16;i+=4){box(hall,0x888684,-2,-.009,i,32,.002,.013);box(hall,0x888684,i,-.009,0,.013,.002,38)}
 for(let s of [-1,1]){
  box(hall,0xd0d5d8,-2,4.7,s*19,32,9.4,.15)
@@ -43,7 +43,7 @@ export const shelves=racks.map(r=>{
  let g=group(scene,r.x,0,r.z),s=Math.sign(r.z)
  for(let a of [-1,1]){
  for(let i=0;i<6;i++){let z=i*2.5-6.25
- box(g,0x737e88,a*.61,3.35,z,.085,6.7,.1);box(g,yellow,a*.61,.26,z,.16,.52,.17)}
+ box(g,0x596573,a*.61,3.35,z,.085,6.7,.1);box(g,yellow,a*.61,.26,z,.16,.52,.17)}
  for(let i=1;i<=3;i++){
  box(g,0xa2acb3,a*.61,i*1.65-.09,0,.08,.18,12.5)
  for(let b=-2;b<=2;b++)box(g,yellow,a*.656,i*1.65-.09,b*2.5,.02,.13,.32)}
@@ -69,3 +69,12 @@ export function pallet(i:number,n:number){
  if(n>0&&i!==7&&i!==16)for(let a of [-1,1])box(g,0xf0af24,a*w*.34,.17+n*.105,0,.035,n*.21+.01,.97)
  batch(g);return g
 }
+const canvas=document.createElement('canvas');canvas.width=canvas.height=128
+const ctx=canvas.getContext('2d')!,gradient=ctx.createRadialGradient(64,64,15,64,64,64)
+gradient.addColorStop(0,'#000a');gradient.addColorStop(.55,'#0006');gradient.addColorStop(1,'#0000')
+ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128)
+const shade=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false})
+export function shadow(g:T.Object3D,x:number,z:number,w:number,d:number){
+ let m=new T.Mesh(new T.PlaneGeometry(w,d),shade);m.position.set(x,.019,z);m.rotation.x=-Math.PI/2;g.add(m)
+}
+shelves.forEach(g=>{for(let j=-5;j<=5;j+=2.5)shadow(g,0,j,3.8,5.4)})

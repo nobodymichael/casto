@@ -1,6 +1,7 @@
 import * as T from 'three'
-import {scene,group,box,sign} from './art'
+import {scene,group,box,sign,shadow} from './art'
 export const body=group(scene),nose=group(body),mast=group(nose,0,0,-.52),fork=group(mast),inner=group(mast),wheels:T.Mesh[]=[],lamp=new T.SpotLight(0xfff3c7,65,13,.65,.6)
+shadow(body,0,.91,2.5,3.7);shadow(nose,0,-.32,1.9,1.7)
 const y=0xffbd00,k=0x202632,b=0x10141b,steel=0x8996a3
 box(body,k,0,.37,.92,1.08,.44,1.95)
 box(body,k,0,.74,1.6,1.11,.7,.66)

@@ -9,7 +9,7 @@ export function spawn(i:number,x:number,z:number,y=0,a=0,n=i===13?0:5){
  let p={i,x,z,y,a,n,g:pallet(i,n),w:width(i),h:.17+n*.21,kg:Math.round(goods[i][1]*(n?n/5:1)),broken:false}
  items.push(p);draw(p);return p
 }
-type Load=ReturnType<typeof spawn>
+type Load={i:number,x:number,y:number,z:number,a:number,n:number,g:ReturnType<typeof pallet>,w:number,h:number,kg:number,broken:boolean}
 export const items:Load[]=[]
 function draw(p:Load){p.g.position.set(p.x,p.y,p.z);p.g.rotation.y=-p.a}
 export const t={x:1.55,z:-6.5,a:0,d:0,v:0,h:.09,shift:0,tilt:0,battery:100,real:false,load:null as Load|null,hit:0,placed:0,distance:0,damage:0,ready:false}
@@ -21,7 +21,7 @@ export function reset(){
  sync()
 }
 function sync(){
- body.position.set(t.x,0,t.z);body.rotation.y=-t.a;nose.rotation.y=-t.d;mast.rotation.x=t.tilt;fork.position.set(t.shift,t.h,0);inner.position.y=t.h*.53
+ body.position.set(t.x,0,t.z);body.rotation.y=-t.a;nose.rotation.y=-t.d;mast.rotation.x=t.tilt;fork.position.set(t.shift,t.h,0);inner.position.y=t.h*.29
  if(t.load){let v=fork.localToWorld(offset.clone());Object.assign(t.load,{x:v.x,y:v.y,z:v.z,a:t.a+t.d+relative});draw(t.load)}
 }
 let offset=new Vector3(),relative=0

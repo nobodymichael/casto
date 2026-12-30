@@ -1,5 +1,5 @@
 import * as T from "three";
-import { racks, zones } from "./map";
+import { crossHalf, wallX, racks, zones } from "./map";
 import { goods, width } from "./products";
 export const scene = new T.Scene(),
   sky = new T.HemisphereLight(0xfffaff, 0xb4abb0, 1.9),
@@ -91,51 +91,89 @@ export function sign(
 const hall = group(scene),
   yellow = 0xffbf09,
   dark = 0x323944;
-box(hall, 0x969899, -2, -0.11, 0, 32, 0.2, 38);
+box(hall, 0x969899, -2, -0.11, 0, 32, 0.2, 60);
 for (let i = -16; i <= 16; i += 4) {
   box(hall, 0x888684, -2, -0.009, i, 32, 0.002, 0.013);
-  box(hall, 0x888684, i, -0.009, 0, 0.013, 0.002, 38);
+  box(hall, 0x888684, i, -0.009, 0, 0.013, 0.002, 60);
 }
 for (let s of [-1, 1]) {
-  box(hall, 0xd0d5d8, -2, 4.7, s * 19, 32, 9.4, 0.15);
-  box(hall, 0xc3c8cd, -2 + s * 16, 4.7, 0, 0.15, 9.4, 38);
-  box(hall, 0x0064b7, -2, 5, s * 18.9, 32, 1.3, 0.1);
-  box(hall, yellow, -2, 0, s * 2.15, 32, 0.01, 0.095);
+  box(hall, 0xd0d5d8, -2, 4.7, s * 30, 32, 9.4, 0.15);
+  box(hall, 0xc3c8cd, -2 + s * 16, 4.7, 0, 0.15, 9.4, 60);
+  box(hall, 0x0064b7, -2, 5, s * 29.9, 32, 1.3, 0.1);
+  box(hall, yellow, -2, 0, s * (crossHalf - 0.08), 32, 0.01, 0.095);
   for (let x = -17; x < 14; x += 1.2)
-    box(hall, 0xfffaf0, x, 0, s * 1.98, 0.65, 0.01, 0.05);
+    box(hall, 0xfffaf0, x, 0, s * (crossHalf - 0.23), 0.65, 0.01, 0.05);
 }
-for (let z = -18; z < 19; z += 4) {
+for (let z = -28; z < 30; z += 4) {
   box(hall, 0x717e89, -2, 8.5, z, 32, 0.32, 0.16);
   box(hall, 0xffffff, -2, 8.3, z, 30, 0.09, 0.13);
 }
 for (let [n, x] of zones) {
   for (let s of [-1, 1])
-    box(hall, yellow, x + s * 1.62, 0, 16.5, 0.07, 0.01, 4);
-  sign(hall, n.toUpperCase(), x, 0.01, 14.7, 3, 0.54, 0, "#0061b0").rotation.x =
+    box(hall, yellow, x + s * 1.62, 0, 27.5, 0.07, 0.01, 4);
+  sign(hall, n.toUpperCase(), x, 0.01, 25.7, 3, 0.54, 0, "#0061b0").rotation.x =
     -Math.PI / 2;
 }
+export const eastWall = group(scene);
+box(eastWall, 0xc3c8cd, wallX + 1.23, 4.7, 0, 0.2, 9.4, 60);
+box(eastWall, 0x0758aa, wallX + 1.11, 4.7, 0, 0.04, 1.1, 60);
 batch(hall);
 export const shelves = racks.map((r) => {
   let g = group(scene, r.x, 0, r.z),
-    s = Math.sign(r.z);
+    s = r.dir;
+  const height = r.levels === 3 ? 4.5 : 6;
+  const edge = r.depth / 2 - 0.04;
+  const capZ = -s * (r.half + r.cap / 2);
+  box(g, 0xb87e43, 0, 0.86, capZ, r.depth - 0.015, 1.72, r.cap - 0.05);
+  box(g, 0x165ca5, 0, 1.65, capZ, r.depth, 0.14, r.cap);
+  for (let j = 0; j < 3; j++)
+    box(
+      g,
+      0xe6dfcb,
+      0,
+      1.84 + j * 0.18,
+      capZ,
+      r.depth * 0.86,
+      0.16,
+      r.cap * 0.75,
+    );
+
   for (let a of [-1, 1]) {
-    for (let i = 0; i < 6; i++) {
-      let z = i * 2.5 - 6.25;
-      box(g, 0x596573, a * 0.61, 3.35, z, 0.085, 6.7, 0.1);
-      box(g, yellow, a * 0.61, 0.26, z, 0.16, 0.52, 0.17);
+    for (let i = 0; i <= r.bays; i++) {
+      let z = r.posts[i];
+      box(g, 0x596573, a * edge, height / 2, z, 0.08, height, 0.1);
+      box(g, yellow, a * edge, 0.26, z, 0.16, 0.52, 0.17);
     }
-    for (let i = 1; i <= 3; i++) {
-      box(g, 0xa2acb3, a * 0.61, i * 1.65 - 0.09, 0, 0.08, 0.18, 12.5);
-      for (let b = -2; b <= 2; b++)
-        box(g, yellow, a * 0.656, i * 1.65 - 0.09, b * 2.5, 0.02, 0.13, 0.32);
+    for (let i = 1; i < r.levels; i++) {
+      box(g, 0xa2acb3, a * edge, i * 1.65 - 0.09, 0, 0.08, 0.18, r.half * 2);
+      for (let b = 0; b < r.bays; b++)
+        box(
+          g,
+          yellow,
+          a * (edge + 0.046),
+          i * 1.65 - 0.09,
+          r.posts[b] + r.pitch / 2,
+          0.02,
+          0.13,
+          0.32,
+        );
     }
-    box(g, 0xcb8849, 0, 3.35, a * 6.28, 1.27, 6.7, 0.08);
+    box(
+      g,
+      0xcb8849,
+      0,
+      height / 2,
+      a * (r.half + 0.03),
+      r.depth - 0.01,
+      height,
+      0.08,
+    );
     sign(
       g,
       r.id + "|" + r.name.toUpperCase(),
       0,
       3.45,
-      a * 6.33,
+      a * (r.half + 0.078),
       1.2,
       1.45,
       a === 1 ? 0 : Math.PI,
@@ -145,7 +183,7 @@ export const shelves = racks.map((r) => {
       "39⁹⁸",
       0,
       2.1,
-      a * 6.34,
+      a * (r.half + 0.08),
       0.9,
       0.95,
       a === 1 ? 0 : Math.PI,
@@ -153,18 +191,19 @@ export const shelves = racks.map((r) => {
       "#181923",
     );
   }
-  for (let i = 1; i <= 3; i++)
-    box(g, 0x6a7280, 0, i * 1.65 - 0.07, 0, 1.2, 0.12, 12.5);
-  sign(
-    g,
-    r.id + "   " + r.name.toUpperCase(),
-    -2.7,
-    4.6,
-    -s * 6,
-    3.4,
-    0.76,
-    s < 0 ? 0 : Math.PI,
-  ).name = "overhead";
+  for (let i = 1; i < r.levels; i++)
+    box(g, 0x6a7280, 0, i * 1.65 - 0.07, 0, r.depth - 0.08, 0.12, r.half * 2);
+  if (r.side === 1)
+    sign(
+      g,
+      r.id + "   " + r.name.toUpperCase(),
+      -(r.depth + r.gap) / 2,
+      4.6,
+      -s * (r.half + r.cap / 2),
+      r.gap * 0.94,
+      0.76,
+      s < 0 ? 0 : Math.PI,
+    ).name = "overhead";
   batch(g);
   return g;
 });
@@ -233,8 +272,9 @@ export function shadow(
   m.rotation.x = -Math.PI / 2;
   g.add(m);
 }
-shelves.forEach((g) => {
-  for (let j = -5; j <= 5; j += 2.5) shadow(g, 0, j, 3.8, 5.4);
+shelves.forEach((g, i) => {
+  for (let j = -racks[i].half; j <= racks[i].half; j += 2.5)
+    shadow(g, 0, j, 3.8, 5.4);
 });
 // Merge stationary pallet instances per aisle. Loads still have independent transforms.
 export function mergeStock(groups: T.Group[]) {

@@ -463,3 +463,44 @@ pre {
     transform: translateX(-8vw);
   }
 }
+.map {
+  width: min(100%, 48vh);
+  aspect-ratio: 4/5;
+  max-height: 58vh;
+  background: linear-gradient(#151e2b 47%, #34577a 47% 53%, #151e2b 53%);
+  font-size: clamp(10px, 1.8vh, 14px);
+}
+.map i {
+  padding: 0;
+  background: #456486;
+  border: 1px solid #71869b;
+}
+.map strong {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+.map b {
+  font-size: 17px;
+  text-shadow: 0 0 3px #111;
+}
+@media (max-height: 500px) {
+  article:has(.map) {
+    grid-template-columns: 52% 1fr;
+    grid-template-rows: auto 1fr auto;
+    align-items: center;
+  }
+  article:has(.map) h2 {
+    font-size: 16px;
+    margin: 0;
+  }
+  article:has(.map) p {
+    font-size: 12px;
+  }
+  article .map {
+    grid-row: 1/4;
+    grid-column: 1;
+    width: min(100%, 54vh);
+    max-height: 76vh;
+  }
+}

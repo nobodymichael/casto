@@ -1,6 +1,6 @@
 import { cart, spill } from "./events";
 import { pallet, scene } from "./art";
-import { slots, racks } from "./map";
+import { startPose, wallX, slots, racks } from "./map";
 import { width, goods } from "./products";
 import { body, nose, fork, mast, inner, wheels } from "./truck";
 import { Vector3 } from "three";
@@ -52,8 +52,8 @@ function draw(p: Load) {
   p.g.rotation.y = -p.a;
 }
 export const t = {
-  x: 1.55,
-  z: -6.5,
+  x: startPose.x,
+  z: startPose.z,
   a: 0,
   d: 0,
   v: 0,
@@ -79,8 +79,8 @@ export function reset() {
   });
   items.length = 0;
   Object.assign(t, {
-    x: 1.55,
-    z: -6.5,
+    x: startPose.x,
+    z: startPose.z,
     a: 0,
     d: 0,
     v: 0,
@@ -102,13 +102,17 @@ export function reset() {
         s.z,
         s.y,
         Math.PI / 2,
-        s.type === 7 || s.type === 16 ? 5 : 3 + (i % 3),
+        s.addr === "58-04-3"
+          ? 4
+          : s.type === 7 || s.type === 16
+            ? 5
+            : 3 + (i % 3),
       );
   });
-  spawn(0, -8, 16);
-  spawn(4, -8, 17.6);
-  spawn(13, -4, 16);
-  spawn(13, -4, 17.6);
+  spawn(0, -8, 27);
+  spawn(4, -8, 28.6);
+  spawn(13, -4, 27);
+  spawn(13, -4, 28.6);
   sync();
 }
 function sync() {
@@ -206,12 +210,12 @@ function blocked() {
   for (let side of [-0.32, 0.32]) {
     const x = t.x + sin(a) * 1.76 + cos(a) * (side + t.shift),
       z = t.z - cos(a) * 1.76 + sin(a) * (side + t.shift);
-    if (x < -17.9 || x > 13.9 || abs(z) > 18.9) return true;
+    if (x < -17.9 || x > wallX + 1.1 || abs(z) > 29.9) return true;
   }
   if (p) {
     const dx = (abs(cos(p.a)) * p.w) / 2 + abs(sin(p.a)) * 0.49,
       dz = (abs(sin(p.a)) * p.w) / 2 + abs(cos(p.a)) * 0.49;
-    if (p.x - dx < -17.9 || p.x + dx > 13.9 || abs(p.z) + dz > 18.9)
+    if (p.x - dx < -17.9 || p.x + dx > wallX + 1.1 || abs(p.z) + dz > 29.9)
       return true;
   }
   for (let i of [-1.46, -0.74, 0, 0.32, 0.54]) {
@@ -220,9 +224,13 @@ function blocked() {
       z = t.z - cos(u) * i,
       r = i === 0.54 ? 0.1 : i === 0.32 ? 0.28 : 0.54;
     if (cart.visible && hypot(x + 1, z) < r + 0.47) return true;
-    if (x < -17.9 + r || x > 13.9 - r || abs(z) > 18.9 - r) return true;
+    if (x < -17.9 + r || x > wallX + 1.1 - r || abs(z) > 29.9 - r) return true;
     for (let b of racks)
-      if (abs(b.x - x) < 0.65 + r && abs(b.z - z) < 6.31 + r) return true;
+      if (
+        abs(b.x - x) < b.depth / 2 + r &&
+        abs(b.z - (b.dir * b.cap) / 2 - z) < b.half + b.cap / 2 + 0.06 + r
+      )
+        return true;
     for (let q of items)
       if (
         q !== p &&
@@ -252,28 +260,48 @@ function blocked() {
       return true;
   }
   for (let b of racks) {
-    for (let l = 1; l < 4; l++) {
+    const capZ = b.z - b.dir * (b.half + b.cap / 2);
+    if (
+      p &&
+      p.y < 2.3 &&
+      abs(p.x - b.x) < b.depth / 2 + 0.47 &&
+      abs(p.z - capZ) < (b.cap + p.w) / 2
+    )
+      return true;
+    if (t.h < 2.3)
+      for (const d of [0.8, 1.25, 1.75])
+        if (
+          abs(t.x + sin(a) * d - b.x) < b.depth / 2 + 0.18 &&
+          abs(t.z - cos(a) * d - capZ) < b.cap / 2 + 0.18
+        )
+          return true;
+
+    for (let l = 1; l < b.levels; l++) {
       let x = t.x + sin(a) * 1.7,
         z = t.z - cos(a) * 1.7;
       if (
-        abs(b.x - x) < 0.64 &&
-        abs(b.z - z) < 6.27 &&
+        abs(b.x - x) < b.depth / 2 &&
+        abs(b.z - z) < b.half + 0.02 &&
         t.h > l * 1.65 - 0.15 &&
         t.h < l * 1.65 + 0.045
       )
         return true;
     }
-    if (p && abs(p.x - b.x) < 1.07 && abs(p.z - b.z) < 6.3 + p.w / 2) {
-      for (let l = 1; l < 4; l++)
+    if (
+      p &&
+      abs(p.x - b.x) < b.depth / 2 + 0.46 &&
+      abs(p.z - b.z) < b.half + 0.05 + p.w / 2
+    ) {
+      for (let l = 1; l < b.levels; l++)
         if (p.y < 1.65 * l - 0.02 && p.y + p.h > 1.65 * l - 0.17) return true;
     }
-    for (let i = 0; i < 6; i++) {
-      let { side, depth } = local({ x: b.x, z: b.z - 6.25 + i * 2.5 });
+    for (let i = 0; i <= b.bays; i++) {
+      let { side, depth } = local({ x: b.x, z: b.z + b.posts[i] });
       if (depth > 0 && depth < 2.4 && abs(side) < 0.36) return true;
       if (
         p &&
         abs(p.x - b.x) < 1.1 &&
-        abs(p.z - b.z + 6.25 - i * 2.5) < p.w / 2 + 0.04
+        abs(p.z - b.z - b.posts[i]) < p.w / 2 + 0.04
       )
         return true;
     }
@@ -342,7 +370,7 @@ export function step(dt: number) {
   t.battery = clamp(
     t.battery -
       dt * (abs(t.v) * 0.018 + abs(lift) * 0.025) +
-      (hypot(t.x - 4, t.z - 16) < 1.7 ? dt * 9 : 0),
+      (hypot(t.x - 4, t.z - 27) < 1.7 ? dt * 9 : 0),
     0,
     100,
   );

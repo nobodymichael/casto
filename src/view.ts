@@ -1,5 +1,5 @@
 import * as T from "three";
-import { scene, shelves, sky, sun, mergeStock } from "./art";
+import { eastWall, scene, shelves, sky, sun, mergeStock } from "./art";
 import { racks } from "./map";
 import { t, items, clamp } from "./sim";
 import { beacon, lamp, fork, inner, body } from "./truck";
@@ -97,14 +97,23 @@ export function render(menu: boolean, night: boolean, dt: number) {
   lamp.visible = view.light;
   beacon.visible = !view.flash || performance.now() % 800 < 560;
   inner.scale.y = 1 + t.h * 0.1;
+  const overheadView = !menu && mode === 0;
+  eastWall.visible = !overheadView || cam.x < aim.x;
   racks.forEach((r, i) => {
     const sign = shelves[i].getObjectByName("overhead");
     if (sign) sign.visible = menu || mode !== 0;
-    let hide = false;
+    let hide =
+      overheadView &&
+      Math.abs(cam.x - aim.x) > 1 &&
+      (cam.x - aim.x) * (r.x - aim.x) > 0 &&
+      Math.abs(r.z - aim.z) < r.half + r.cap;
     for (let j = 0; j < 20; j++) {
       let x = cam.x + ((aim.x - cam.x) * j) / 20,
         z = cam.z + ((aim.z - cam.z) * j) / 20;
-      if (Math.abs(x - r.x) < 0.95 && Math.abs(z - r.z) < 6.6) {
+      if (
+        Math.abs(x - r.x) < 0.95 &&
+        Math.abs(z - r.z + (r.dir * r.cap) / 2) < r.half + r.cap / 2 + 0.25
+      ) {
         hide = true;
         break;
       }
@@ -112,7 +121,8 @@ export function render(menu: boolean, night: boolean, dt: number) {
     shelves[i].visible =
       !hide &&
       (view.quality === "HIGH" ||
-        Math.hypot(r.x - aim.x, r.z - aim.z) < (res < 0.85 ? 14 : 22));
+        Math.hypot(r.x - aim.x, r.z - aim.z) <
+          (overheadView ? Math.hypot(r.half, 7 * zoom) : res < 0.85 ? 14 : 22));
   });
   if (
     t.load !== oldLoad ||
@@ -131,7 +141,7 @@ export function render(menu: boolean, night: boolean, dt: number) {
     const groups = racks.map(() => [] as T.Group[]);
     for (let p of items) {
       let i = racks.findIndex(
-        (r) => Math.abs(p.x - r.x) < 0.8 && Math.abs(p.z - r.z) < 6.25,
+        (r) => Math.abs(p.x - r.x) < 0.8 && Math.abs(p.z - r.z) < r.half,
       );
       p.g.visible = i < 0 || p === t.load;
       if (!p.g.visible) groups[i].push(p.g);

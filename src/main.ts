@@ -13,7 +13,7 @@ import {
   clamp,
   rad,
 } from "./sim";
-import { racks, slots, zones } from "./map";
+import { aisles, startPose, racks, slots, zones } from "./map";
 import { goods } from "./products";
 import { view, render, renderer } from "./view";
 import { sound, tone, engine } from "./audio";
@@ -214,7 +214,7 @@ function assign() {
   }
   if (mode === "Wyzwania" && stage !== 0) {
     source = items.find(
-      (p) => p.z === 16 && p.i === (stage === 1 ? 4 : stage === 3 ? 13 : 0),
+      (p) => p.z === 27 && p.i === (stage === 1 ? 4 : stage === 3 ? 13 : 0),
     );
     task =
       stage === 3
@@ -223,8 +223,8 @@ function assign() {
     return;
   }
   if (mode === "Nocka") {
-    source = items.find((p) => p.x === -8 && p.z >= 16);
-    if (!source) source = spawn(score % 2 ? 1 : 2, -8, 16);
+    source = items.find((p) => p.x === -8 && p.z >= 27);
+    if (!source) source = spawn(score % 2 ? 1 : 2, -8, 27);
     dest =
       slots.find((s) => !at(s) && s.rack.id === 58) ||
       slots.find((s) => !at(s));
@@ -299,17 +299,17 @@ function check() {
   }
   if (end - minutes < 5 && radio !== -1) {
     radio = -1;
-    if (!items.some((p) => p.x === -8 && p.z === 16)) spawn(1, -8, 16);
+    if (!items.some((p) => p.x === -8 && p.z === 27)) spawn(1, -8, 27);
     message("Jeszcze jedna dostawa przed zamknięciem!");
   }
   let parking = mode === "Wyzwania" && stage === 2;
   let goal = dest || {
     x: stage === 3 ? -4 : 8,
-    z: stage === 3 ? 17.6 : 16,
+    z: stage === 3 ? 28.6 : 27,
     y: stage === 3 ? 0.17 : 0,
   };
   let pos = parking
-    ? { x: 0, z: 16, y: 0 }
+    ? { x: 0, z: 27, y: 0 }
     : source && source !== t.load
       ? source
       : goal;
@@ -319,7 +319,7 @@ function check() {
     pos.z,
   );
   let win = parking
-    ? Math.hypot(t.x, t.z - 16) < 0.75 &&
+    ? Math.hypot(t.x, t.z - 27) < 0.75 &&
       Math.abs(t.v) < 0.03 &&
       Math.abs(Math.sin(t.a)) < 0.12
     : source &&
@@ -364,7 +364,7 @@ function terminal() {
         "</select>",
     );
     button("Dodaj w strefie dostaw", () => {
-      let z = [14.9, 16.2, 17.6].find(
+      let z = [25.9, 27.2, 28.6].find(
         (z) => !items.some((p) => Math.hypot(p.x + 8, p.z - z) < 1.15),
       );
       if (z) spawn((get("goods") as HTMLSelectElement).selectedIndex, -8, z);
@@ -385,20 +385,16 @@ function map() {
       racks
         .map(
           (r) =>
-            '<i style="left:' +
-            ((r.x + 17) / 32) * 100 +
-            "%;top:" +
-            (r.z < 0 ? 10 : 57) +
-            '%">' +
-            r.id +
-            "</i>",
+            `<i style="left:${((r.x - r.depth / 2 + 18) / 28) * 100}%;width:${(r.depth / 28) * 100}%;top:${((30 + r.z - r.half - (r.dir > 0 ? r.cap : 0)) / 60) * 100}%;height:${((r.half * 2 + r.cap) / 60) * 100}%"></i>`,
         )
         .join("") +
-      '<b style="left:' +
-      ((t.x + 18) / 32) * 100 +
-      "%;top:" +
-      ((t.z + 19) / 38) * 100 +
-      '%">●</b></div><p>Od lewej • ' +
+      aisles
+        .map(
+          (a) =>
+            `<strong style="left:${((18 + a.left + a.gap / 2) / 28) * 100}%;top:${50 + a.dir * 7}%">${a.id}</strong>`,
+        )
+        .join("") +
+      `<b style="left:${((t.x + 18) / 28) * 100}%;top:${((t.z + 30) / 60) * 100}%">●</b></div><p>Od lewej • ` +
       zones.map((z) => z[0]).join(" · ") +
       "</p>",
   );
@@ -528,7 +524,7 @@ let last = 0,
   beep = 0,
   refresh = 0;
 function loop(now: number) {
-  dt = Math.min(0.09, (now - last) / 1000);
+  dt = Math.min(0.22, (now - last) / 1000);
   last = now;
   frames++;
   if (now - stamp > 800) {
@@ -545,8 +541,8 @@ function loop(now: number) {
     if (hold > 1.3) {
       drop();
       Object.assign(t, {
-        x: 1.55,
-        z: -6.5,
+        x: startPose.x,
+        z: startPose.z,
         a: 0,
         d: 0,
         h: 0.09,
@@ -565,13 +561,19 @@ function loop(now: number) {
     check();
     if (!paused && now > refresh) {
       refresh = now + 80;
-      let alley = racks.find(
-        (r) => Math.abs(t.z - r.z) < 6.4 && r.x > t.x && r.x - t.x < 6,
+      let alley = aisles.find(
+        (a) =>
+          t.z * a.dir > 1.8 &&
+          t.z * a.dir < 1.8 + a.cap + a.bays * a.pitch &&
+          t.x > a.left &&
+          t.x < a.right,
       );
       const wheel = ui.querySelector<HTMLElement>(".wheel svg")!;
       wheel.style.transform = "rotate(" + t.d + "rad)";
       const near = slots.find(
         (s) =>
+          s.rack.id === alley?.id &&
+          s.rack.side === (t.d < 0 ? -1 : 1) &&
           Math.abs(s.z - t.z) < 0.65 &&
           Math.abs(s.x - t.x) < 3 &&
           Math.abs(s.y + 0.1 - t.h) < 0.24,

@@ -35,6 +35,10 @@ await p.goto("http://localhost:4173/casto/CASTO.html");
 await p.getByText("Sandbox").tap();
 await p.waitForTimeout(800);
 await p.screenshot({ path: "shots/iso.jpg" });
+await p.keyboard.press("m");
+await p.locator(".map").waitFor();
+await p.screenshot({ path: "shots/plan.jpg" });
+await p.keyboard.press("m");
 if (!process.env.CLEAN) await p.keyboard.press("F3");
 const cdp = await p.context().newCDPSession(p);
 let rect = await p.locator(".wheel").boundingBox();
@@ -42,7 +46,10 @@ await cdp.send("Input.dispatchTouchEvent", {
   type: "touchStart",
   touchPoints: [{ x: rect.x + rect.width * 0.8, y: rect.y + 20 }],
 });
-await p.waitForTimeout(3400);
+await p
+  .locator(".metrics")
+  .filter({ hasText: "90°" })
+  .waitFor({ timeout: 12000 });
 await cdp.send("Input.dispatchTouchEvent", {
   type: "touchEnd",
   touchPoints: [],

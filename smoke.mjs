@@ -42,10 +42,18 @@ await p.keyboard.press("m");
 if (!process.env.CLEAN) await p.keyboard.press("F3");
 const cdp = await p.context().newCDPSession(p);
 let rect = await p.locator(".wheel").boundingBox();
-await cdp.send("Input.dispatchTouchEvent", {
-  type: "touchStart",
-  touchPoints: [{ x: rect.x + rect.width * 0.8, y: rect.y + 20 }],
-});
+for (let i = 0; i <= 12; i++) {
+  const a = (i * Math.PI) / 12 - Math.PI / 2;
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: i ? "touchMove" : "touchStart",
+    touchPoints: [
+      {
+        x: rect.x + rect.width * (0.5 + 0.4 * Math.cos(a)),
+        y: rect.y + rect.height * (0.5 + 0.4 * Math.sin(a)),
+      },
+    ],
+  });
+}
 await p
   .locator(".metrics")
   .filter({ hasText: "90°" })

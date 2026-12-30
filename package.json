@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node layout.test.mjs && node maneuver.mjs && node smoke.mjs",
+    "test": "node dynamics-test.mjs && node layout.test.mjs && node physics-test.mjs && node maneuver.mjs && node smoke.mjs",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
     "preview": "vite preview",

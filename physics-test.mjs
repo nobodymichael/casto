@@ -26,7 +26,15 @@ try {
     if (m.type() === "error") errors.push(m.text());
   });
   await p.addScriptTag({ content: out[0].output[0].code });
-  for (const scenario of ["tilt", "gravity", "guard", "impact", "delivery"]) {
+  for (const scenario of [
+    "pivot",
+    "road",
+    "tilt",
+    "gravity",
+    "guard",
+    "impact",
+    "delivery",
+  ]) {
     const result = await p.evaluate((name) => testGame.run(name), scenario);
     console.log(scenario, result);
     assert.equal(result, true);

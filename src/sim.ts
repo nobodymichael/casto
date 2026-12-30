@@ -1,3 +1,4 @@
+import { drive, flex, rest, controls } from "./dynamics";
 import { cart, spill } from "./events";
 import { pallet, scene } from "./art";
 import { startPose, wallX, slots, racks } from "./map";
@@ -58,6 +59,7 @@ export const t = {
   z: startPose.z,
   a: 0,
   d: 0,
+  ...rest,
   v: 0,
   slip: 0,
   h: 0.09,
@@ -76,6 +78,8 @@ export const t = {
   ready: false,
 };
 export function reset() {
+  controls.turn = 0;
+  controls.pedal = 1;
   falling.clear();
   fallen.clear();
   resetPatrol();
@@ -92,6 +96,7 @@ export function reset() {
     z: startPose.z,
     a: 0,
     d: 0,
+    ...rest,
     v: 0,
     slip: 0,
     h: 0.09,
@@ -132,7 +137,7 @@ function sync() {
   body.position.set(t.x, 0, t.z);
   body.rotation.y = -t.a;
   nose.rotation.y = -t.d;
-  mast.rotation.x = t.tilt;
+  mast.rotation.set(t.tilt + t.pitch, 0, t.roll);
   fork.position.set(t.shift, t.h, 0);
   inner.position.y = t.h * 0.29;
   if (t.load) {
@@ -369,6 +374,7 @@ function blocked() {
 }
 const input = (k: string) => Number(keys.has(k));
 export function step(dt: number) {
+  if (dt <= 0) return;
   gravity(dt);
   advanceFalls(dt);
   patrol(dt, t.x, t.z);
@@ -384,28 +390,46 @@ export function step(dt: number) {
     mass = (t.load?.kg || 0) / 1200,
     gas = input("KeyW") - input("KeyS"),
     lift = input("ArrowUp") - input("ArrowDown");
-  let speed = (t.h > 1.6 || abs(t.d) > 1.1 ? 0.68 : 3.4) / (1 + mass * 0.45);
-  if (spill.visible && hypot(t.x - 6, t.z - 1) < 1.5) speed *= 0.32;
-  const acceleration = 2 / (1 + mass * 0.18);
-  t.v += clamp(gas * speed - t.v, -dt * acceleration, dt * acceleration);
+  const slow = !!input("ShiftLeft");
+  const grip = spill.visible && hypot(t.x - 6, t.z - 1) < 1.5 ? 0.36 : 1;
+  t.v = drive(
+    t,
+    dt,
+    t.battery ? gas * controls.pedal : 0,
+    !!input("Space"),
+    slow,
+    mass,
+    grip,
+  );
   if (t.warning) t.v = 0;
-
-  if (input("Space") || !t.battery)
-    t.v =
-      Math.sign(t.v) * Math.max(0, abs(old.v) - (dt * 6) / (1 + 0.38 * mass));
-  let steer = input("KeyD") - input("KeyA");
+  const steer = input("KeyD") - input("KeyA");
+  const wheel = clamp(controls.turn, -dt * 6, dt * 6);
+  controls.turn -= wheel;
   t.d = input("KeyX")
     ? t.d - clamp(t.d, -2 * dt, 2 * dt)
-    : clamp(t.d + steer * dt * 1.35, -Math.PI / 2, Math.PI / 2);
-  // Front axle drives the joint. Rear axle rolls along chassis heading.
+    : clamp(
+        t.d + wheel + steer * dt * (slow ? 0.48 : 1.55),
+        -Math.PI / 2,
+        Math.PI / 2,
+      );
+  // Midpoint integration. At full lock the stationary centre is the rear axle.
   const travel = t.v * dt,
-    heading = t.a + t.d,
     turn = (travel * sin(t.d)) / 1.62;
+  const assist =
+    !t.real && slow && !steer && !wheel && !input("KeyX") && abs(t.d) > 0.65;
+  const heading = t.a + t.d + (assist ? 0 : turn * 0.5);
   t.x += travel * sin(heading);
   t.z -= travel * cos(heading);
   t.a += turn;
-  if (!t.real && !steer && !input("KeyX") && abs(t.d) > 0.65)
-    t.d = clamp(t.d - turn, -Math.PI / 2, Math.PI / 2);
+  if (assist) t.d = clamp(t.d - turn, -Math.PI / 2, Math.PI / 2);
+  flex(
+    t,
+    dt,
+    mass,
+    (t.v - old.v) / dt,
+    (t.a + t.d - old.a - old.d) / dt,
+    t.distance,
+  );
   t.shift = clamp(
     t.shift + dt * 0.3 * (input("ArrowRight") - input("ArrowLeft")),
     -0.22,
@@ -421,7 +445,7 @@ export function step(dt: number) {
   t.ready = !!q;
   if (!t.load && lift > 0 && q && t.h >= q.y + 0.11) {
     offset = fork.worldToLocal(new Vector3(q.x, q.y, q.z));
-    relative = q.a - heading;
+    relative = q.a - t.a - t.d;
     t.load = q;
   }
   t.h = clamp(
@@ -442,6 +466,8 @@ export function step(dt: number) {
       v: energy > 1 ? -t.v * 0.19 : 0,
       hit: old.hit + 1,
     });
+    t.thrust = 0;
+    t.pitchRate -= old.v * mass * 0.08 * t.h;
     if (down) {
       t.damage++;
       t.crash = 2.2;

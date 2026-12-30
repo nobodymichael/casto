@@ -7,18 +7,20 @@ Polski symulator elektrycznego wózka przegubowego. Gra działa w przeglądarce 
 Wybierz poranną zmianę. Startujesz równolegle do regału 58 przy miejscu 04. W trybie ASSIST wykonaj następujące czynności.
 
 1. Przytrzymaj D do 90° i puść. Podnieś widły do 5,04 m. Przy końcu przytrzymaj lewy Shift, aby zwolnić hydraulikę.
-2. Wjedź powoli klawiszem W. Po komunikacie o wsunięciu wideł zatrzymaj wózek i unieś do około 5,20 m.
-3. Wycofaj się S, aż ładunek minie belkę i przegub wróci do około 90°. Zatrzymaj wózek. Przy zbyt dalekim wycofaniu skoryguj tor.
-4. Opuść widły do 0,25 m, wjedź ponownie w wolne miejsce i opuść do końca. Za odłożenie nieuszkodzonej palety otrzymasz 100 pkt.
+2. Przytrzymaj Shift i wjedź powoli klawiszem W. Hamuj spacją. Po komunikacie o wsunięciu wideł zatrzymaj wózek i unieś do około 5,20 m.
+3. Wycofaj się Shift + S, aż ładunek minie belkę i przegub wróci do około 90°. Zatrzymaj wózek. Przy zbyt dalekim wycofaniu skoryguj tor.
+4. Opuść widły do 0,25 m, wjedź ponownie z Shift + W w wolne miejsce i opuść do końca. Za odłożenie nieuszkodzonej palety otrzymasz 100 pkt.
 5. Wycofaj widły przed wyprostowaniem przegubu klawiszem X.
 
-W trybie REALISTIC utrzymujesz kierunek wideł ręczną korektą kąta przegubu. Akumulator uzupełnisz w strefie Ładowanie na południu hali. Terminal pozwala upuścić ładunek. Upadek powyżej 30 cm uszkadza towar.
+Po puszczeniu gazu wózek toczy się. Bez Shift pełny skręt pozwala obracać się wokół tylnej osi. W ASSIST przytrzymaj Shift podczas pracy bokiem, aby układ korygował przegub. Wysoko uniesiony ładunek rozkołysze maszt podczas przyspieszania, hamowania i zmiany kierunku. W trybie REALISTIC utrzymujesz kierunek wideł ręczną korektą kąta przegubu. Akumulator uzupełnisz w strefie Ładowanie na południu hali. Terminal pozwala upuścić ładunek. Upadek powyżej 30 cm uszkadza towar.
 
 ## Sterowanie
 
 | Klawisze | Funkcja |
 | --- | --- |
 | W, S, spacja | Jazda, cofanie, hamulec |
+| 1–9, 0 | Położenie pedału 10–90% i 100% |
+| Lewy Shift | Wolny podjazd, precyzyjny skręt i podnoszenie |
 | A, D, X | Przegub i prostowanie |
 | Strzałki, Q/E | Podnoszenie, przesuw boczny, pochylenie |
 | C, przeciąganie, kółko | ISO, TPP, FPV, FORK, obrót i zoom |
@@ -29,7 +31,7 @@ W trybie REALISTIC utrzymujesz kierunek wideł ręczną korektą kąta przegubu.
 
 Aby spalić gumę, przytrzymaj W i spację albo jednocześnie gaz i hamulec na ekranie. Po puszczeniu hamulca wózek rusza. Żółte obrysy na posadzce oznaczają zajęte miejsce po ukrytym regale. Duża liczba to alejka, mała to numer przęsła.
 
-Ekran dotykowy obsługuje kilka przycisków naraz. Przesuń palec na kierownicy w lewo lub prawo. ▲ i ▼ sterują jazdą, ■ hamuje, ± zwalnia podnoszenie. Rozsuń dwa palce na scenie, aby przybliżyć widok.
+Ekran dotykowy obsługuje kilka przycisków naraz. Obracaj palec po obwodzie kierownicy. Pół obrotu daje skręt o 90°. Przeciągnij palec w dół od punktu naciśnięcia gazu, aby zmniejszyć moc. ▲ i ▼ sterują jazdą, ■ hamuje, ± spowalnia podnoszenie i jazdę. Rozsuń dwa palce na scenie, aby przybliżyć widok.
 
 ## Uruchomienie
 

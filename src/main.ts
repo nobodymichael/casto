@@ -1,3 +1,4 @@
+import { controls, rest } from "./dynamics";
 import { fallen } from "./impact";
 import { rubber } from "./rubber";
 import { cart, spill } from "./events";
@@ -351,7 +352,7 @@ function terminal() {
     "Terminal • " + score + " pkt",
     "<p>" +
       task +
-      "</p><p>W/S jazda • A/D skręt • X prostowanie • Spacja hamulec • W + Spacja lub gaz + hamulec — palenie gumy<br>↑ ↓ wysokość • ← → przesuw • Q/E pochylenie • Shift precyzja<br>C kamera • H klakson • L światła • B kogut • M mapa • R przytrzymaj, aby wrócić</p><p>Ćwiczenie 58-04-3 — skręć D do 90°, podnieś widły do 5,04 m. Podjedź powoli, aż zobaczysz „Podnieś”. Unieś o 15 cm, wycofaj i opuść na poziom 0.</p><p>Rekord " +
+      "</p><p>W/S jazda • A/D skręt • X prostowanie • Spacja hamulec • 1–9 gaz 10–90%, 0 pełny gaz • W + Spacja lub gaz + hamulec — palenie gumy<br>↑ ↓ wysokość • ← → przesuw • Q/E pochylenie • Shift / ± wolny podjazd i precyzja • Obracaj kierownicę, przesuń palec w dół na gazie, żeby go ująć<br>C kamera • H klakson • L światła • B kogut • M mapa • R przytrzymaj, aby wrócić</p><p>Ćwiczenie 58-04-3 — skręć D do 90°, podnieś widły do 5,04 m. Podjedź powoli, aż zobaczysz „Podnieś”. Unieś o 15 cm, wycofaj i opuść na poziom 0.</p><p>Rekord " +
       pref.best +
       " pkt • " +
       (pref.total ? "★ Pierwsze wydanie" : "☆ Pierwsze wydanie") +
@@ -419,6 +420,11 @@ function action(k: string) {
     return;
   }
   if (paused) return;
+  if (/^Digit[0-9]$/.test(k)) {
+    controls.pedal = (Number(k.slice(-1)) || 10) / 10;
+    message("Gaz • " + Math.round(controls.pedal * 100) + "%");
+    return;
+  }
   if (k === "KeyC") {
     view.mode = (view.mode + 1) % 4;
     view.orbit = 0;
@@ -432,6 +438,8 @@ function action(k: string) {
   keys.add(k);
 }
 function hud() {
+  controls.turn = 0;
+  controls.pedal = 1;
   paused = false;
   keys.clear();
   hold = 0;
@@ -472,16 +480,24 @@ function hud() {
   ui.querySelector(".touch")!.prepend(wheel);
   wheel.onpointerdown = (e) => {
     wheel.setPointerCapture(e.pointerId);
-    const center = wheel.getBoundingClientRect().left + wheel.offsetWidth / 2;
-    function steer(x: number) {
-      keys.delete("KeyA");
-      keys.delete("KeyD");
-      if (Math.abs(x - center) > 6) keys.add(x < center ? "KeyA" : "KeyD");
-    }
-    steer(e.clientX);
-    wheel.onpointermove = (p) => steer(p.clientX);
+    const bounds = wheel.getBoundingClientRect();
+    const angle = (p: PointerEvent) =>
+      Math.atan2(
+        p.clientY - bounds.top - bounds.height / 2,
+        p.clientX - bounds.left - bounds.width / 2,
+      );
+    let last = angle(e);
+    wheel.onpointermove = (p) => {
+      const next = angle(p),
+        delta = next - last;
+      controls.turn = clamp(
+        controls.turn + Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.5,
+        -Math.PI,
+        Math.PI,
+      );
+      last = next;
+    };
     wheel.onlostpointercapture = () => {
-      steer(center);
       wheel.onpointermove = null;
     };
   };
@@ -489,9 +505,30 @@ function hud() {
     let k = b.dataset.k!;
     b.onpointerdown = (e) => {
       b.setPointerCapture(e.pointerId);
+      if (k === "KeyW" || k === "KeyS") {
+        const rect = b.getBoundingClientRect();
+        const throttle = (p: PointerEvent) => {
+          controls.pedal = clamp(
+            1 + (e.clientY - p.clientY) / rect.height,
+            0.15,
+            1,
+          );
+          b.style.boxShadow =
+            "inset 0 -" + controls.pedal * rect.height + "px #ffc31755";
+        };
+        throttle(e);
+        b.onpointermove = throttle;
+      }
       action(k);
     };
-    b.onlostpointercapture = () => keys.delete(k);
+    b.onlostpointercapture = () => {
+      keys.delete(k);
+      b.onpointermove = null;
+      if (k === "KeyW" || k === "KeyS") {
+        controls.pedal = 1;
+        b.style.boxShadow = "";
+      }
+    };
   });
 }
 onkeydown = (e) => {
@@ -545,7 +582,7 @@ function loop(now: number) {
       checks = t.inspections;
     let h = t.hit,
       p = t.placed;
-    const steps = Math.max(1, Math.ceil(dt / 0.0225));
+    const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
     for (let j = 0; j < steps; j++) step(dt / steps);
     if (t.inspections !== checks) {
       score -= 50;
@@ -567,6 +604,7 @@ function loop(now: number) {
         a: 0,
         d: 0,
         h: 0.09,
+        ...rest,
         v: 0,
         slip: 0,
         tilt: 0,
@@ -591,7 +629,7 @@ function loop(now: number) {
           t.x < a.right,
       );
       const wheel = ui.querySelector<HTMLElement>(".wheel svg")!;
-      wheel.style.transform = "rotate(" + t.d + "rad)";
+      wheel.style.transform = "rotate(" + t.d * 2 + "rad)";
       const near = slots.find(
         (s) =>
           s.rack.id === alley?.id &&
@@ -624,6 +662,11 @@ function loop(now: number) {
         (near?.addr || alley?.id || "Hala") +
         "　" +
         (t.v < 0 ? "R" : "D") +
+        (keys.has("ShiftLeft")
+          ? " ±"
+          : controls.pedal < 1
+            ? " " + Math.round(100 * controls.pedal) + "%"
+            : "") +
         " " +
         Math.abs(t.v * 3.6).toFixed(1) +
         " km/h　↥ " +

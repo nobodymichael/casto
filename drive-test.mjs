@@ -25,6 +25,9 @@ try {
   );
   console.log(await p.locator(".metrics").innerText());
   await p.keyboard.up("w");
+  await p.keyboard.down("Space");
+  await p.locator(".metrics").filter({ hasText: "0.0 km" }).waitFor();
+  await p.keyboard.up("Space");
   await p.keyboard.down("d");
   await p.locator(".metrics").filter({ hasText: "90°" }).waitFor();
   await p.keyboard.up("d");

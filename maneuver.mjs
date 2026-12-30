@@ -30,6 +30,8 @@ try {
   await click("Rozpocznij zmianę");
   await click("Poranna", { exact: false });
   async function run(key, count) {
+    const precise = key === "s" || (key === "w" && count > 10);
+    if (precise) await p.keyboard.down("ShiftLeft");
     if (key) await p.keyboard.down(key);
     let result = await p.evaluate((n) => {
       for (let i = 0; i < n; i++) window.frame((window.time += 90));
@@ -40,6 +42,10 @@ try {
       ];
     }, count);
     if (key) await p.keyboard.up(key);
+    if (precise) {
+      await p.keyboard.up("ShiftLeft");
+      await run("Space", 2);
+    }
     console.log(key, count, result.join(" "));
     return result.join(" ");
   }

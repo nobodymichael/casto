@@ -10,8 +10,31 @@ function advance(n: number, ...inputs: string[]) {
 }
 export function run(test: string) {
   reset();
+  keys.clear();
   view.zoom = 0.92;
   const show = () => render(false, false, 0.4);
+  if (test === "pivot") {
+    Object.assign(t, { x: 1.5, z: 24.1, d: Math.PI / 2 });
+    keys.add("KeyW");
+    for (let i = 0; i < 650 && t.a < Math.PI * 2; i++) step(1 / 120);
+    keys.clear();
+    const cx = t.x - 1.62 * Math.sin(t.a),
+      cz = t.z + 1.62 * Math.cos(t.a);
+    show();
+    return (
+      t.hit === 0 &&
+      t.a >= 2 * Math.PI &&
+      Math.hypot(cx - 1.5, cz - 25.72) < 0.01
+    );
+  }
+  if (test === "road") {
+    Object.assign(t, { x: -12.85, z: -21, a: Math.PI });
+    advance(305, "KeyW");
+    const peak = t.v * 3.6;
+    advance(50);
+    show();
+    return peak >= 19.99 && t.v * 3.6 > 16 && t.v * 3.6 < peak;
+  }
   if (test === "impact") {
     const rack = racks.find((r) => r.id === 58 && r.side === 1)!;
     Object.assign(t, { x: rack.x, z: 25.8 });

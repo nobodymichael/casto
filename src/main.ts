@@ -1,140 +1,632 @@
-import '@fontsource-variable/inter'
-import './style.css'
-import {t,step,reset,keys,items,at,spawn,drop,clamp,rad} from './sim'
-import {racks,slots,zones} from './map'
-import {goods} from './products'
-import {view,render,renderer} from './view'
-import {sound,tone,engine} from './audio'
-import {body} from './truck'
-import {scene} from './art'
-import * as T from 'three'
-const ui=document.querySelector('main')!,get=(id:string)=>document.getElementById(id)!
-const icons=['M6 4L20 12 6 20Z','M12 2L22 7 12 12 2 7Z M2 7V17L12 22 22 17V7 M12 12V22','M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z','M7 3H17V9A5 5 0 0 1 7 9Z M7 5H3Q3 12 8 11 M17 5H21Q21 12 16 11 M12 14V20 M7 21H17','M3 6H8M12 6H21M3 17H13M17 17H21M8 3V9H12V3ZM13 14V20H17V14Z']
-const icon=(i:number)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg>'
-const pref={sound:.38,opacity:.85,quality:'AUTO',real:false,best:0,total:0,...JSON.parse(localStorage.casto||'{}')}
-function save(){localStorage.casto=JSON.stringify(pref);view.quality=pref.quality;t.real=pref.real}save()
-let mode='',paused=true,debug=false,minutes=405,end=900,score=0,task='',hint='',timeout=0,hold=0,stage=0,radio=0
-let source:typeof items[number]|undefined,dest:typeof slots[number]|undefined
-const cams=['ISO','TPP','FPV','FORK'],clock=()=>[Math.floor(minutes/60)%24,Math.floor(minutes%60)].map(n=>('0'+n).slice(-2)).join(':')
-const marker=new T.Mesh(new T.ConeGeometry(.21,.36,5),new T.MeshBasicMaterial({color:0xffcb00,depthTest:false,transparent:true}));marker.rotation.x=Math.PI;marker.renderOrder=10;scene.add(marker)
-function message(s:string){hint=s;timeout=performance.now()+2400}
-function button(label:string,fn:()=>void,i=-1){
- let b=document.createElement('button');b.innerHTML=(i>=0?icon(i):'')+label+'<span>›</span>';if(i===0)b.className='primary'
- b.onclick=()=>{sound();tone(720,.07);fn()};ui.querySelector('article,.nav')!.append(b)
+import { cart, spill } from "./events";
+import "@fontsource-variable/inter";
+import "./style.css";
+import {
+  t,
+  step,
+  reset,
+  keys,
+  items,
+  at,
+  spawn,
+  drop,
+  clamp,
+  rad,
+} from "./sim";
+import { racks, slots, zones } from "./map";
+import { goods } from "./products";
+import { view, render, renderer } from "./view";
+import { sound, tone, engine } from "./audio";
+import { body } from "./truck";
+import { scene } from "./art";
+import * as T from "three";
+const ui = document.querySelector("main")!,
+  get = (id: string) => document.getElementById(id)!;
+const icons = [
+  "M6 4L20 12 6 20Z",
+  "M12 2L22 7 12 12 2 7Z M2 7V17L12 22 22 17V7 M12 12V22",
+  "M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z",
+  "M7 3H17V9A5 5 0 0 1 7 9Z M7 5H3Q3 12 8 11 M17 5H21Q21 12 16 11 M12 14V20 M7 21H17",
+  "M3 6H8M12 6H21M3 17H13M17 17H21M8 3V9H12V3ZM13 14V20H17V14Z",
+];
+const icon = (i: number) =>
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="' +
+  icons[i] +
+  '"/></svg>';
+const pref = {
+  sound: 0.38,
+  opacity: 0.85,
+  quality: "AUTO",
+  real: false,
+  best: 0,
+  total: 0,
+  ...JSON.parse(localStorage.casto || "{}"),
+};
+function save() {
+  localStorage.casto = JSON.stringify(pref);
+  view.quality = pref.quality;
+  t.real = pref.real;
 }
-function home(){
- mode='';paused=true;keys.clear();reset();body.position.set(0,0,0);view.light=false
- ui.innerHTML='<div class="home"><div class="tag">GLIWICE &nbsp; / &nbsp; EUROPA CENTRALNA</div><div class="brand">CASTO</div><div class="sub">FORKLIFT SIMULATOR</div><div class="nav"></div><footer>NØBODYLAB</footer></div>'
- button('Rozpocznij zmianę',shifts,0);button('Sandbox',()=>start('Sandbox'),1);button('Nocka',()=>start('Nocka',1260,1800),2);button('Wyzwania',challenges,3);button('Ustawienia',settings,4)
+save();
+let mode = "",
+  paused = true,
+  debug = false,
+  minutes = 405,
+  end = 900,
+  score = 0,
+  task = "",
+  hint = "",
+  timeout = 0,
+  hold = 0,
+  stage = 0,
+  radio = 0;
+let source: (typeof items)[number] | undefined,
+  dest: (typeof slots)[number] | undefined;
+const cams = ["ISO", "TPP", "FPV", "FORK"],
+  clock = () =>
+    [Math.floor(minutes / 60) % 24, Math.floor(minutes % 60)]
+      .map((n) => ("0" + n).slice(-2))
+      .join(":");
+const marker = new T.Mesh(
+  new T.ConeGeometry(0.21, 0.36, 5),
+  new T.MeshBasicMaterial({
+    color: 0xffcb00,
+    depthTest: false,
+    transparent: true,
+  }),
+);
+marker.rotation.x = Math.PI;
+marker.renderOrder = 10;
+scene.add(marker);
+function message(s: string) {
+  hint = s;
+  timeout = performance.now() + 2400;
 }
-function panel(title:string,html=''){paused=true;keys.clear();ui.innerHTML='<div class="overlay"><article><h2>'+title+'</h2>'+html+'</article></div>'}
-function shifts(){panel('Wybierz zmianę');['Poranna　06:45 – 15:00','Popołudniowa　12:45 – 21:00','Niedziela handlowa　10:00 – 18:00'].forEach((s,i)=>button(s,()=>start('Zmiana',[405,765,600][i],[900,1260,1080][i])));button('Wróć',home)}
-function challenges(){panel('Wyzwania');['Zapas z wysokości','Transport OSB','Parkowanie','Piętrowanie europalet','Precyzyjne wydanie'].forEach((s,i)=>button(s,()=>{stage=i;start('Wyzwania')}));button('Wróć',home)}
-function settings(){
- panel('Ustawienia',['quality','real','sound','opacity'].map((k,i)=>'<label>'+['Grafika','Fizyka','Głośność','Widoczność przycisków'][i]+(i<2?'<select id="'+k+'">'+(i?['ASSIST','REALISTIC']:['AUTO','LOW','MEDIUM','HIGH']).map(v=>'<option>'+v+'</option>').join('')+'</select>':'<input id="'+k+'" type="range" min="'+(i===3?.2:0)+'" max="1" step=".01">')+'</label>').join(''))
- for(let k of ['quality','real','sound','opacity']){let el=get(k) as HTMLInputElement;el.value=k==='real'?(t.real?'REALISTIC':'ASSIST'):pref[k];el.oninput=()=>{pref[k]=k==='real'?el.value==='REALISTIC':k==='quality'?el.value:+el.value;save()}}
- button('Wróć',()=>mode?pause():home())
+function button(label: string, fn: () => void, i = -1) {
+  let b = document.createElement("button");
+  b.innerHTML = (i >= 0 ? icon(i) : "") + label + "<span>›</span>";
+  if (i === 0) b.className = "primary";
+  b.onclick = () => {
+    sound();
+    tone(720, 0.07);
+    fn();
+  };
+  ui.querySelector("article,.nav")!.append(b);
 }
-function start(m:string,from=405,to=900){
- mode=m;score=0;minutes=from;end=to;radio=from+65;reset();Object.assign(view,{mode:0,orbit:0,zoom:1,pitch:.6,light:m==='Nocka'});assign();hud()
+function home() {
+  mode = "";
+  paused = true;
+  keys.clear();
+  reset();
+  body.position.set(0, 0, 0);
+  view.light = false;
+  ui.innerHTML =
+    '<div class="home"><div class="tag">GLIWICE &nbsp; / &nbsp; EUROPA CENTRALNA</div><div class="brand">CASTO</div><div class="sub">FORKLIFT SIMULATOR</div><div class="nav"></div><footer>NØBODYLAB</footer></div>';
+  button("Rozpocznij zmianę", shifts, 0);
+  button("Sandbox", () => start("Sandbox"), 1);
+  button("Nocka", () => start("Nocka", 1260, 1800), 2);
+  button("Wyzwania", challenges, 3);
+  button("Ustawienia", settings, 4);
 }
-function assign(){
- source=undefined;dest=undefined;task='Swobodna jazda • TAB — terminal'
- if(mode==='Sandbox')return
- if(mode==='Wyzwania'&&stage===2){task='Zaparkuj prosto w strefie Parking';return}
- if(mode==='Wyzwania'&&stage!==0){
- source=items.find(p=>p.z===16&&p.i===(stage===1?4:stage===3?13:0))
- task=stage===3?'Ułóż pierwszą europaletę na drugiej':'Przewieź '+goods[source!.i][0]+' do strefy Wydanie';return}
- if(mode==='Nocka'){
- source=items.find(p=>p.x===-8&&p.z>=16)
- if(!source)source=spawn(score%2?1:2,-8,16)
- dest=slots.find(s=>!at(s)&&s.rack.id===58)||slots.find(s=>!at(s))
- }else{
- let choices=slots.filter(s=>s.y>0&&at(s)&&slots.some(d=>d.x===s.x&&d.z===s.z&&!d.y&&!at(d)))
- let s=choices.find(s=>s.addr==='58-04-3')||choices[Math.floor(Math.random()*choices.length)]
- if(s){source=at(s);dest=slots.find(d=>s.x===d.x&&s.z===d.z&&!d.y)}
- }
- if(!source||!dest){finish();return}
- task=goods[source.i][0]+'　'+(slots.find(s=>at(s)===source)?.addr||'Dostawa')+' → '+dest.addr
+function panel(title: string, html = "") {
+  paused = true;
+  keys.clear();
+  ui.innerHTML =
+    '<div class="overlay"><article><h2>' +
+    title +
+    "</h2>" +
+    html +
+    "</article></div>";
 }
-function finish(){pref.best=Math.max(score,pref.best);save();panel('Podsumowanie','<p>'+score+' pkt • Rekord '+pref.best+' pkt<br>Trasa '+Math.round(t.distance)+' m • Uszkodzenia '+t.damage+'<br>Ukończone zadania łącznie '+pref.total+'</p>');button('Menu główne',home)}
-function check(){
- if(mode==='Sandbox')return
- minutes+=dt*1.5
- if(minutes>=end){finish();return}
- if(minutes>radio){radio+=65;tone(530);message('Radiowęzeł • Kto zostawił drabinę przy kawie?')}
- if(end-minutes<5&&radio!==-1){radio=-1;if(!items.some(p=>p.x===-8&&p.z===16))spawn(1,-8,16);message('Jeszcze jedna dostawa przed zamknięciem!')}
- let parking=mode==='Wyzwania'&&stage===2
- let goal=dest||{x:stage===3?-4:8,z:stage===3?17.6:16,y:stage===3?.17:0}
- let pos=parking?{x:0,z:16,y:0}:source&&source!==t.load?source:goal
- marker.position.set(pos.x,pos.y+(pos===source?source!.h+.4:.5),pos.z)
- let win=parking?Math.hypot(t.x,t.z-16)<.75&&Math.abs(t.v)<.03&&Math.abs(Math.sin(t.a))<.12:source&&source!==t.load&&Math.hypot(source.x-goal.x,source.z-goal.z)<(stage===4?.14:.41)&&Math.abs(source.y-goal.y)<.04
- if(win){score+=source?.broken?30:100;pref.total++;save();tone(1100,.4);message('Zadanie wykonane');if(mode==='Wyzwania')finish();else assign()}
+function shifts() {
+  panel("Wybierz zmianę");
+  [
+    "Poranna　06:45 – 15:00",
+    "Popołudniowa　12:45 – 21:00",
+    "Niedziela handlowa　10:00 – 18:00",
+  ].forEach((s, i) =>
+    button(s, () => start("Zmiana", [405, 765, 600][i], [900, 1260, 1080][i])),
+  );
+  button("Wróć", home);
 }
-function pause(){panel('Pauza','<p>'+task+'</p>');button('Wznów',hud,0);button('Sterowanie i terminal',terminal);button('Ustawienia',settings);button('Menu główne',home)}
-function terminal(){
- panel('Terminal • '+score+' pkt','<p>'+task+'</p><p>W/S jazda • A/D skręt • X prostowanie • Spacja hamulec<br>↑ ↓ wysokość • ← → przesuw • Q/E pochylenie • Shift precyzja<br>C kamera • H klakson • L światła • B kogut • M mapa • R przytrzymaj, aby wrócić</p><p>Ćwiczenie 58-04-3 — skręć D do 90°, podnieś widły do 5,04 m. Podjedź powoli, aż zobaczysz „Podnieś”. Unieś o 15 cm, wycofaj i opuść na poziom 0.</p><p>Rekord '+pref.best+' pkt • '+(pref.total?'★ Pierwsze wydanie':'☆ Pierwsze wydanie')+'</p>')
- button('Wróć',hud,0)
- if(mode==='Sandbox'){
- ui.querySelector('article')!.insertAdjacentHTML('beforeend','<select id="goods">'+goods.map(([n])=>'<option>'+n+'</option>').join('')+'</select>')
- button('Dodaj w strefie dostaw',()=>{let z=[14.9,16.2,17.6].find(z=>!items.some(p=>Math.hypot(p.x+8,p.z-z)<1.15));if(z)spawn((get('goods') as HTMLSelectElement).selectedIndex,-8,z);message(z?'Dodano paletę':'Brak miejsca w dostawach');hud()})
- button('Reset mapy',()=>start(mode))
- }
- button('Odłóż / upuść ładunek',()=>{drop();hud()})
+function challenges() {
+  panel("Wyzwania");
+  [
+    "Zapas z wysokości",
+    "Transport OSB",
+    "Parkowanie",
+    "Piętrowanie europalet",
+    "Precyzyjne wydanie",
+  ].forEach((s, i) =>
+    button(s, () => {
+      stage = i;
+      start("Wyzwania");
+    }),
+  );
+  button("Wróć", home);
 }
-function map(){
- panel('Dział BUILDING','<div class="map">'+racks.map(r=>'<i style="left:'+((r.x+17)/32*100)+'%;top:'+(r.z<0?10:57)+'%">'+r.id+'</i>').join('')+'<b style="left:'+((t.x+18)/32*100)+'%;top:'+((t.z+19)/38*100)+'%">●</b></div><p>Od lewej • '+zones.map(z=>z[0]).join(' · ')+'</p>');button('Wróć',hud)
+function settings() {
+  panel(
+    "Ustawienia",
+    ["quality", "real", "sound", "opacity"]
+      .map(
+        (k, i) =>
+          "<label>" +
+          ["Grafika", "Fizyka", "Głośność", "Widoczność przycisków"][i] +
+          (i < 2
+            ? '<select id="' +
+              k +
+              '">' +
+              (i ? ["ASSIST", "REALISTIC"] : ["AUTO", "LOW", "MEDIUM", "HIGH"])
+                .map((v) => "<option>" + v + "</option>")
+                .join("") +
+              "</select>"
+            : '<input id="' +
+              k +
+              '" type="range" min="' +
+              (i === 3 ? 0.2 : 0) +
+              '" max="1" step=".01">') +
+          "</label>",
+      )
+      .join(""),
+  );
+  for (let k of ["quality", "real", "sound", "opacity"]) {
+    let el = get(k) as HTMLInputElement;
+    el.value = k === "real" ? (t.real ? "REALISTIC" : "ASSIST") : pref[k];
+    el.oninput = () => {
+      pref[k] =
+        k === "real"
+          ? el.value === "REALISTIC"
+          : k === "quality"
+            ? el.value
+            : +el.value;
+      save();
+    };
+  }
+  button("Wróć", () => (mode ? pause() : home()));
 }
-function action(k:string){
- if(k==='Escape'){if(mode)paused?hud():pause();return}
- if(!mode)return
- if(k==='Tab'||k==='KeyM'){paused?hud():k==='Tab'?terminal():map();return}
- if(paused)return
- if(k==='KeyC'){view.mode=(view.mode+1)%4;view.orbit=0;view.pitch=.6;view.zoom=1}
- if(k==='KeyH')tone(290,.45)
- if(k==='KeyL')view.light=!view.light
- if(k==='KeyB')view.flash=!view.flash
- if(k==='F3')debug=!debug
- keys.add(k)
+function start(m: string, from = 405, to = 900) {
+  if (m !== "Wyzwania") stage = 0;
+  mode = m;
+  score = 0;
+  minutes = from;
+  end = to;
+  radio = from + 65;
+  reset();
+  Object.assign(view, {
+    mode: 0,
+    orbit: 0,
+    zoom: 1,
+    pitch: 0.6,
+    light: m === "Nocka",
+  });
+  assign();
+  hud();
 }
-function hud(){
- paused=false;keys.clear();hold=0
- ui.innerHTML='<div class="bar"><div class="job" id="task"></div><button data-k="Tab">Terminal</button><button data-k="KeyM">Mapa</button><button data-k="KeyC" id="cam">ISO</button><button data-k="Escape">Ⅱ</button></div><div class="metrics"></div><div id="hint"></div><pre hidden></pre><div class="touch" style="opacity:'+pref.opacity+'">'+['KeyA:↶ KeyX:X KeyD:↷ KeyH:H KeyL:L KeyB:B','KeyQ:Q ArrowUp:↑ KeyE:E ArrowLeft:← ArrowDown:↓ ArrowRight:→','ShiftLeft:± KeyW:▲ KeyR:R Space:■ KeyS:▼'].map(a=>'<div>'+a.split(' ').map(b=>{let [k,v]=b.split(':');return '<button data-k="'+k+'">'+v+'</button>'}).join('')+'</div>').join('')+'</div>'
- ui.querySelectorAll('button').forEach(b=>{let k=b.dataset.k!;b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);action(k)};b.onlostpointercapture=()=>keys.delete(k)})
+function assign() {
+  source = undefined;
+  dest = undefined;
+  task = "Swobodna jazda • TAB — terminal";
+  if (mode === "Sandbox") return;
+  if (mode === "Wyzwania" && stage === 2) {
+    task = "Zaparkuj prosto w strefie Parking";
+    return;
+  }
+  if (mode === "Wyzwania" && stage !== 0) {
+    source = items.find(
+      (p) => p.z === 16 && p.i === (stage === 1 ? 4 : stage === 3 ? 13 : 0),
+    );
+    task =
+      stage === 3
+        ? "Ułóż pierwszą europaletę na drugiej"
+        : "Przewieź " + goods[source!.i][0] + " do strefy Wydanie";
+    return;
+  }
+  if (mode === "Nocka") {
+    source = items.find((p) => p.x === -8 && p.z >= 16);
+    if (!source) source = spawn(score % 2 ? 1 : 2, -8, 16);
+    dest =
+      slots.find((s) => !at(s) && s.rack.id === 58) ||
+      slots.find((s) => !at(s));
+  } else {
+    let choices = slots.filter(
+      (s) =>
+        s.y > 0 &&
+        at(s) &&
+        slots.some((d) => d.x === s.x && d.z === s.z && !d.y && !at(d)),
+    );
+    let s =
+      choices.find((s) => s.addr === "58-04-3") ||
+      choices[Math.floor(Math.random() * choices.length)];
+    if (s) {
+      source = at(s);
+      dest = slots.find((d) => s.x === d.x && s.z === d.z && !d.y);
+    }
+  }
+  if (!source || !dest) {
+    finish();
+    return;
+  }
+  task =
+    goods[source.i][0] +
+    "　" +
+    (slots.find((s) => at(s) === source)?.addr || "Dostawa") +
+    " → " +
+    dest.addr;
 }
-onkeydown=e=>{if(['Tab','F3','Space'].includes(e.code))e.preventDefault();if(!e.repeat)action(e.code)}
-onkeyup=e=>keys.delete(e.code);onblur=()=>{keys.clear();if(!paused)pause()}
-const canvas=renderer.domElement,points=new Map<number,PointerEvent>()
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,e)}
-canvas.onpointermove=e=>{let p=points.get(e.pointerId);if(!p)return
- let q=[...points.values()].find(x=>x!==p)
- if(q){let dist=(a:PointerEvent)=>Math.hypot(a.x-q.x,a.y-q.y);view.zoom=clamp(view.zoom+(dist(p)-dist(e))*.004,.55,1.55)}
- else{view.orbit+=(e.x-p.x)*.007;view.pitch=clamp(view.pitch+(e.y-p.y)*.006,.1,1.35)}
- points.set(e.pointerId,e)}
-canvas.onlostpointercapture=e=>points.delete(e.pointerId);canvas.onwheel=e=>view.zoom=clamp(view.zoom+e.deltaY*.001,.55,1.55)
-let last=0,dt=0,frames=0,stamp=0,beep=0,refresh=0
-function loop(now:number){
- dt=Math.min(.09,(now-last)/1000);last=now;frames++
- if(now-stamp>800){view.fps=Math.round(frames*1000/(now-stamp));stamp=now;frames=0}
- if(!paused){
- let h=t.hit,p=t.placed
- for(let j=0;j<4;j++)step(dt/4)
- hold=keys.has('KeyR')?hold+dt:0
- if(hold>1.3){drop();Object.assign(t,{x:1.55,z:-6.5,a:0,d:0,h:.09,v:0,tilt:0,shift:0,battery:100});hold=0}
- if(t.placed!==p)tone(120)
- if(now>beep&&(t.v<-.05||h!==t.hit)){tone(h!==t.hit?68:960);beep=now+700}
- check()
- if(!paused&&now>refresh){
- refresh=now+80
- let alley=racks.find(r=>Math.abs(t.z-r.z)<6.4&&r.x>t.x&&r.x-t.x<6)
- get('task').textContent=task;get('cam').textContent=cams[view.mode]
- get('hint').textContent=timeout>now?hint:t.load?goods[t.load.i][0]+' • '+t.load.kg+' kg':t.ready?'Widły wsunięte • Podnieś ↑':t.hit!==h?'Przeszkoda':''
- ui.querySelector('.metrics')!.innerHTML='<b>'+clock()+'</b> '+(alley?.id||'Hala')+'　'+(t.v<0?'R':'D')+' '+Math.abs(t.v*3.6).toFixed(1)+' km/h　↥ '+t.h.toFixed(2)+' m <span class="dial" style="transform:rotate('+t.d+'rad)">↑</span>'+Math.round(t.d/rad)+'°　▰ '+Math.round(t.battery)+'%　'+score+' pkt'
- let pre=ui.querySelector('pre')!;pre.hidden=!debug;pre.textContent=view.fps+' FPS • '+renderer.info.render.calls+' wywołań • '+canvas.width+'×'+canvas.height
- }}
- marker.visible=!paused&&mode!=='Sandbox'
- engine(paused?0:t.v,!paused&&(keys.has('ArrowUp')||keys.has('ArrowDown')),pref.sound)
- render(!mode,mode==='Nocka',dt);requestAnimationFrame(loop)
+function finish() {
+  mode = "";
+  body.position.set(0, 0, 0);
+  pref.best = Math.max(score, pref.best);
+  save();
+  panel(
+    "Podsumowanie",
+    "<p>" +
+      score +
+      " pkt • Rekord " +
+      pref.best +
+      " pkt<br>Trasa " +
+      Math.round(t.distance) +
+      " m • Uszkodzenia " +
+      t.damage +
+      "<br>Ukończone zadania łącznie " +
+      pref.total +
+      "</p>",
+  );
+  button("Menu główne", home);
 }
-home();requestAnimationFrame(loop)
-if('serviceWorker' in navigator&&import.meta.env.PROD)navigator.serviceWorker.register('/casto/sw.js')
+function check() {
+  if (mode === "Sandbox") return;
+  minutes += dt * 1.5;
+  if (minutes >= end) {
+    finish();
+    return;
+  }
+  if (radio >= 0 && minutes > radio) {
+    radio += 65;
+    tone(530);
+    let n = Math.floor(minutes / 65) % 4;
+    cart.visible = n === 1 && Math.hypot(t.x + 1, t.z) > 3;
+    spill.visible = n === 2;
+    message(
+      [
+        "Radiowęzeł • Kto zostawił drabinę przy kawie?",
+        "Wózek na środku hali. Znowu!",
+        "Uwaga na rozsypany cement",
+        "Pilne wydanie • Klient już czeka",
+      ][n],
+    );
+  }
+  if (end - minutes < 5 && radio !== -1) {
+    radio = -1;
+    if (!items.some((p) => p.x === -8 && p.z === 16)) spawn(1, -8, 16);
+    message("Jeszcze jedna dostawa przed zamknięciem!");
+  }
+  let parking = mode === "Wyzwania" && stage === 2;
+  let goal = dest || {
+    x: stage === 3 ? -4 : 8,
+    z: stage === 3 ? 17.6 : 16,
+    y: stage === 3 ? 0.17 : 0,
+  };
+  let pos = parking
+    ? { x: 0, z: 16, y: 0 }
+    : source && source !== t.load
+      ? source
+      : goal;
+  marker.position.set(
+    pos.x,
+    pos.y + (pos === source ? source!.h + 0.4 : 0.5),
+    pos.z,
+  );
+  let win = parking
+    ? Math.hypot(t.x, t.z - 16) < 0.75 &&
+      Math.abs(t.v) < 0.03 &&
+      Math.abs(Math.sin(t.a)) < 0.12
+    : source &&
+      source !== t.load &&
+      Math.hypot(source.x - goal.x, source.z - goal.z) <
+        (stage === 4 ? 0.14 : 0.41) &&
+      Math.abs(source.y - goal.y) < 0.04;
+  if (win) {
+    score += source?.broken ? 30 : 100;
+    pref.total++;
+    save();
+    tone(1100, 0.4);
+    message("Zadanie wykonane");
+    if (mode === "Wyzwania") finish();
+    else assign();
+  }
+}
+function pause() {
+  panel("Pauza", "<p>" + task + "</p>");
+  button("Wznów", hud, 0);
+  button("Sterowanie i terminal", terminal);
+  button("Ustawienia", settings);
+  button("Menu główne", home);
+}
+function terminal() {
+  panel(
+    "Terminal • " + score + " pkt",
+    "<p>" +
+      task +
+      "</p><p>W/S jazda • A/D skręt • X prostowanie • Spacja hamulec<br>↑ ↓ wysokość • ← → przesuw • Q/E pochylenie • Shift precyzja<br>C kamera • H klakson • L światła • B kogut • M mapa • R przytrzymaj, aby wrócić</p><p>Ćwiczenie 58-04-3 — skręć D do 90°, podnieś widły do 5,04 m. Podjedź powoli, aż zobaczysz „Podnieś”. Unieś o 15 cm, wycofaj i opuść na poziom 0.</p><p>Rekord " +
+      pref.best +
+      " pkt • " +
+      (pref.total ? "★ Pierwsze wydanie" : "☆ Pierwsze wydanie") +
+      "</p>",
+  );
+  button("Wróć", hud, 0);
+  if (mode === "Sandbox") {
+    ui.querySelector("article")!.insertAdjacentHTML(
+      "beforeend",
+      '<select id="goods">' +
+        goods.map(([n]) => "<option>" + n + "</option>").join("") +
+        "</select>",
+    );
+    button("Dodaj w strefie dostaw", () => {
+      let z = [14.9, 16.2, 17.6].find(
+        (z) => !items.some((p) => Math.hypot(p.x + 8, p.z - z) < 1.15),
+      );
+      if (z) spawn((get("goods") as HTMLSelectElement).selectedIndex, -8, z);
+      message(z ? "Dodano paletę" : "Brak miejsca w dostawach");
+      hud();
+    });
+    button("Reset mapy", () => start(mode));
+  }
+  button("Odłóż / upuść ładunek", () => {
+    drop();
+    hud();
+  });
+}
+function map() {
+  panel(
+    "Dział BUILDING",
+    '<div class="map">' +
+      racks
+        .map(
+          (r) =>
+            '<i style="left:' +
+            ((r.x + 17) / 32) * 100 +
+            "%;top:" +
+            (r.z < 0 ? 10 : 57) +
+            '%">' +
+            r.id +
+            "</i>",
+        )
+        .join("") +
+      '<b style="left:' +
+      ((t.x + 18) / 32) * 100 +
+      "%;top:" +
+      ((t.z + 19) / 38) * 100 +
+      '%">●</b></div><p>Od lewej • ' +
+      zones.map((z) => z[0]).join(" · ") +
+      "</p>",
+  );
+  button("Wróć", hud);
+}
+function action(k: string) {
+  if (k === "Escape") {
+    if (mode) paused ? hud() : pause();
+    return;
+  }
+  if (!mode) return;
+  if (k === "Tab" || k === "KeyM") {
+    paused ? hud() : k === "Tab" ? terminal() : map();
+    return;
+  }
+  if (paused) return;
+  if (k === "KeyC") {
+    view.mode = (view.mode + 1) % 4;
+    view.orbit = 0;
+    view.pitch = 0.6;
+    view.zoom = 1;
+  }
+  if (k === "KeyH") tone(290, 0.45);
+  if (k === "KeyL") view.light = !view.light;
+  if (k === "KeyB") view.flash = !view.flash;
+  if (k === "F3") debug = !debug;
+  keys.add(k);
+}
+function hud() {
+  paused = false;
+  keys.clear();
+  hold = 0;
+  ui.innerHTML =
+    '<div class="bar"><div class="job" id="task"></div><button data-k="Tab">Terminal</button><button data-k="KeyM">Mapa</button><button data-k="KeyC" id="cam">ISO</button><button data-k="Escape">Ⅱ</button></div><div class="metrics"></div><div id="hint"></div><pre hidden></pre><div class="touch" style="opacity:' +
+    pref.opacity +
+    '">' +
+    [
+      "KeyA:↶ KeyX:X KeyD:↷ KeyH:H KeyL:L KeyB:B",
+      "KeyQ:Q ArrowUp:↑ KeyE:E ArrowLeft:← ArrowDown:↓ ArrowRight:→",
+      "ShiftLeft:± KeyW:▲ KeyR:R Space:■ KeyS:▼",
+    ]
+      .map(
+        (a) =>
+          "<div>" +
+          a
+            .split(" ")
+            .map((b) => {
+              let [k, v] = b.split(":");
+              return '<button data-k="' + k + '">' + v + "</button>";
+            })
+            .join("") +
+          "</div>",
+      )
+      .join("") +
+    "</div>";
+  const wheel = document.createElement("button");
+  wheel.className = "wheel";
+  wheel.innerHTML =
+    '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="16" cy="16" r="14"/><circle cx="16" cy="16" r="3"/><path d="M3 12L13 15M19 15L29 12M16 19V30"/></svg>';
+  ui.querySelector(".touch")!.prepend(wheel);
+  wheel.onpointerdown = (e) => {
+    wheel.setPointerCapture(e.pointerId);
+    const center = wheel.getBoundingClientRect().left + wheel.offsetWidth / 2;
+    function steer(x: number) {
+      keys.delete("KeyA");
+      keys.delete("KeyD");
+      if (Math.abs(x - center) > 6) keys.add(x < center ? "KeyA" : "KeyD");
+    }
+    steer(e.clientX);
+    wheel.onpointermove = (p) => steer(p.clientX);
+    wheel.onlostpointercapture = () => {
+      steer(center);
+      wheel.onpointermove = null;
+    };
+  };
+  ui.querySelectorAll<HTMLButtonElement>("button[data-k]").forEach((b) => {
+    let k = b.dataset.k!;
+    b.onpointerdown = (e) => {
+      b.setPointerCapture(e.pointerId);
+      action(k);
+    };
+    b.onlostpointercapture = () => keys.delete(k);
+  });
+}
+onkeydown = (e) => {
+  if (["Tab", "F3", "Space"].includes(e.code)) e.preventDefault();
+  if (!e.repeat) action(e.code);
+};
+onkeyup = (e) => keys.delete(e.code);
+onblur = () => {
+  keys.clear();
+  if (!paused) pause();
+};
+const canvas = renderer.domElement,
+  points = new Map<number, PointerEvent>();
+canvas.onpointerdown = (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  points.set(e.pointerId, e);
+};
+canvas.onpointermove = (e) => {
+  let p = points.get(e.pointerId);
+  if (!p) return;
+  let q = [...points.values()].find((x) => x !== p);
+  if (q) {
+    let dist = (a: PointerEvent) => Math.hypot(a.x - q.x, a.y - q.y);
+    view.zoom = clamp(view.zoom + (dist(p) - dist(e)) * 0.004, 0.55, 1.55);
+  } else {
+    view.orbit += (e.x - p.x) * 0.007;
+    view.pitch = clamp(view.pitch + (e.y - p.y) * 0.006, 0.1, 1.35);
+  }
+  points.set(e.pointerId, e);
+};
+canvas.onlostpointercapture = (e) => points.delete(e.pointerId);
+canvas.onwheel = (e) =>
+  (view.zoom = clamp(view.zoom + e.deltaY * 0.001, 0.55, 1.55));
+let last = 0,
+  dt = 0,
+  frames = 0,
+  stamp = 0,
+  beep = 0,
+  refresh = 0;
+function loop(now: number) {
+  dt = Math.min(0.09, (now - last) / 1000);
+  last = now;
+  frames++;
+  if (now - stamp > 800) {
+    view.fps = Math.round((frames * 1000) / (now - stamp));
+    stamp = now;
+    frames = 0;
+  }
+  if (!paused) {
+    let h = t.hit,
+      p = t.placed;
+    const steps = Math.max(1, Math.ceil(dt / 0.0225));
+    for (let j = 0; j < steps; j++) step(dt / steps);
+    hold = keys.has("KeyR") ? hold + dt : 0;
+    if (hold > 1.3) {
+      drop();
+      Object.assign(t, {
+        x: 1.55,
+        z: -6.5,
+        a: 0,
+        d: 0,
+        h: 0.09,
+        v: 0,
+        tilt: 0,
+        shift: 0,
+        battery: 100,
+      });
+      hold = 0;
+    }
+    if (t.placed !== p) tone(120);
+    if (now > beep && (t.v < -0.05 || h !== t.hit)) {
+      tone(h !== t.hit ? 68 : 960);
+      beep = now + 700;
+    }
+    check();
+    if (!paused && now > refresh) {
+      refresh = now + 80;
+      let alley = racks.find(
+        (r) => Math.abs(t.z - r.z) < 6.4 && r.x > t.x && r.x - t.x < 6,
+      );
+      const wheel = ui.querySelector<HTMLElement>(".wheel svg")!;
+      wheel.style.transform = "rotate(" + t.d + "rad)";
+      const near = slots.find(
+        (s) =>
+          Math.abs(s.z - t.z) < 0.65 &&
+          Math.abs(s.x - t.x) < 3 &&
+          Math.abs(s.y + 0.1 - t.h) < 0.24,
+      );
+      get("task").textContent = task;
+      get("cam").textContent = cams[view.mode];
+      get("hint").textContent =
+        timeout > now
+          ? hint
+          : t.load
+            ? goods[t.load.i][0] + " • " + t.load.kg + " kg"
+            : t.ready
+              ? "Widły wsunięte • Podnieś ↑"
+              : t.hit !== h
+                ? "Przeszkoda"
+                : "";
+      ui.querySelector(".metrics")!.innerHTML =
+        "<b>" +
+        clock() +
+        "</b> " +
+        (near?.addr || alley?.id || "Hala") +
+        "　" +
+        (t.v < 0 ? "R" : "D") +
+        " " +
+        Math.abs(t.v * 3.6).toFixed(1) +
+        " km/h　↥ " +
+        t.h.toFixed(2) +
+        ' m <span class="dial" style="transform:rotate(' +
+        t.d +
+        'rad)">↑</span>' +
+        Math.round(t.d / rad) +
+        "°　▰ " +
+        Math.round(t.battery) +
+        "%　" +
+        score +
+        " pkt";
+      let pre = ui.querySelector("pre")!;
+      pre.hidden = !debug;
+      pre.textContent =
+        view.fps +
+        " FPS • " +
+        renderer.info.render.calls +
+        " wywołań • " +
+        canvas.width +
+        "×" +
+        canvas.height;
+    }
+  }
+  marker.visible = !paused && mode !== "Sandbox";
+  engine(
+    paused ? 0 : t.v,
+    !paused && (keys.has("ArrowUp") || keys.has("ArrowDown")),
+    pref.sound,
+  );
+  render(!mode, mode === "Nocka", dt);
+  requestAnimationFrame(loop);
+}
+home();
+requestAnimationFrame(loop);
+if (
+  location.protocol !== "file:" &&
+  "serviceWorker" in navigator &&
+  import.meta.env.PROD
+)
+  navigator.serviceWorker.register("/casto/sw.js");

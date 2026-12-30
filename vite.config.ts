@@ -1,1 +1,1 @@
-export default {base:'/casto/'}
+export default { base: "/casto/" };

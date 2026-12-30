@@ -59,4 +59,12 @@ Jednostka świata odpowiada metrowi. src/map.ts określa alejki, strefy i adresy
 
 Układ odtworzono na podstawie fragmentu PRZED i zdjęć. W górnej części mapy znajdują się alejki 49–57, a w dolnej 52–60. Szerokości przejazdów pochodzą z planu. Długości przęseł, szerokość głównego ciągu, pozycje stref pomocniczych oraz adresy paletowe są oszacowane. Regały przy prawej ścianie są podzielone na dwie sekcje. Parametry znajdują się w src/map.ts. Każda alejka ma osobną numerację obu stron. W pierwszej kolejności numerowane są przęsła po prawej stronie mapy od głównego ciągu w kierunku końca alejki. Widok ISO oraz sterowanie dotykowe opracowano na podstawie później dostarczonego zrzutu gry. Wózek jest autorską interpretacją [elektrycznej serii Aisle Master](https://aisle-master.com/products/ac-electric-aisle-master/). Model wykorzystuje napęd wzdłuż osi przedniej sekcji i obrót nadwozia wyznaczony przez rozstaw osi. Rozstaw, geometria, punkt obrotu i parametry hydrauliki są przybliżone. To gra rekreacyjna, nie materiał szkoleniowy.
 
-Kolizje są uproszczone. Ładunki mają prostokątne obrysy, a upuszczenie jest rozliczane natychmiast. Zasłaniające regały znikają w całości. Zdarzenia radiowęzła są tekstowe z sygnałem. Sprzętowe wyniki FPS na telefonach wymagają pomiaru na urządzeniach.
+Kolizje są uproszczone. Ładunki mają prostokątne obrysy, a przy upuszczeniu spadają z przyspieszeniem 9,81 m/s². Zasłaniające regały znikają w całości. Zdarzenia radiowęzła są tekstowe z sygnałem. Sprzętowe wyniki FPS na telefonach wymagają pomiaru na urządzeniach.
+
+## Zdarzenia w hali
+
+Q i E przechylają maszt wraz z podjętą paletą do 6°. Przed wsunięciem wideł wyrównaj maszt. Masa wydłuża hamowanie. Mocne uderzenie może przewrócić sekcję regału z zapasem i kosztuje 100 punktów. Symulacja obraca i odkształca całą sekcję, bez osobnej fizyki każdego worka. W terminalu można wezwać ekipę naprawczą.
+
+Szymon w szelkach stoi przy dostawach. Inspektor BHP patroluje główny ciąg oraz alejki 55 i 58. Przy przejeździe z ładunkiem powyżej 1,5 m w promieniu 3,6 m od inspektora tracisz 50 punktów. Opuść paletę poniżej 1,3 m, żeby odblokować jazdę.
+
+Test scenariuszy fizycznych uruchom poleceniem node physics-test.mjs. Test tworzy własną scenę w Chromium i sprawdza nachylenie, upadek, kontrolę BHP oraz przewrócenie regału.

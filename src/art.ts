@@ -1,3 +1,4 @@
+import { concrete } from "./surface";
 import * as T from "three";
 import { crossHalf, wallX, racks, zones } from "./map";
 import { goods, width } from "./products";
@@ -14,7 +15,11 @@ export function group(p: T.Object3D, x = 0, y = 0, z = 0) {
   g.position.set(x, y, z);
   return g;
 }
-const stockMaterial = new T.MeshLambertMaterial();
+const stockMaterial = new T.MeshPhongMaterial({
+  shininess: 16,
+  specular: 0x161b23,
+  flatShading: true,
+});
 const cube = new T.BoxGeometry(),
   round = new T.CylinderGeometry(0.5, 0.5, 1, 16),
   mats = new Map<number, T.Material>();
@@ -91,15 +96,19 @@ export function sign(
 const hall = group(scene),
   yellow = 0xffbf09,
   dark = 0x323944;
-box(hall, 0x969899, -2, -0.11, 0, 32, 0.2, 60);
+const floor = box(hall, 0x969899, -2, -0.11, 0, 32, 0.2, 60);
+scene.add(floor);
+concrete(floor);
 for (let i = -16; i <= 16; i += 4) {
   box(hall, 0x888684, -2, -0.009, i, 32, 0.002, 0.013);
   box(hall, 0x888684, i, -0.009, 0, 0.013, 0.002, 60);
 }
+export const walls = [group(scene), group(scene)];
 for (let s of [-1, 1]) {
-  box(hall, 0xd0d5d8, -2, 4.7, s * 30, 32, 9.4, 0.15);
+  const wall = walls[s > 0 ? 1 : 0];
+  box(wall, 0xd0d5d8, -2, 4.7, s * 30, 32, 9.4, 0.15);
   box(hall, 0xc3c8cd, -2 + s * 16, 4.7, 0, 0.15, 9.4, 60);
-  box(hall, 0x0064b7, -2, 5, s * 29.9, 32, 1.3, 0.1);
+  box(wall, 0x0064b7, -2, 5, s * 29.9, 32, 1.3, 0.1);
   box(hall, yellow, -2, 0, s * (crossHalf - 0.08), 32, 0.01, 0.095);
   for (let x = -17; x < 14; x += 1.2)
     box(hall, 0xfffaf0, x, 0, s * (crossHalf - 0.23), 0.65, 0.01, 0.05);

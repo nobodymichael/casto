@@ -1,5 +1,7 @@
+import { fallen, poseStock } from "./impact";
 import * as T from "three";
 import {
+  walls,
   footprints,
   roof,
   eastWall,
@@ -10,7 +12,7 @@ import {
   mergeStock,
 } from "./art";
 import { racks } from "./map";
-import { t, items, clamp } from "./sim";
+import { t, items, clamp, falling } from "./sim";
 import { beacon, lamp, fork, inner, body } from "./truck";
 export const renderer = new T.WebGLRenderer({
     antialias: !matchMedia("(pointer:coarse)").matches,
@@ -103,6 +105,10 @@ export function render(menu: boolean, night: boolean, dt: number) {
   // Smooth the tracking point only. Interpolating camera positions cuts through the cab.
   aim.lerp(target, snap ? 1 : 1 - Math.exp(-dt * 12));
   cam.copy(eye).sub(target).add(aim);
+  walls.forEach(
+    (wall, i) =>
+      (wall.visible = mode > 1 || menu || (cam.z - aim.z) * (i ? 1 : -1) < 0),
+  );
   roof.visible = menu || mode >= 2;
 
   camera.position.copy(cam);
@@ -134,10 +140,15 @@ export function render(menu: boolean, night: boolean, dt: number) {
       }
     }
     shelves[i].visible =
-      !hide &&
-      (view.quality === "HIGH" ||
-        Math.hypot(r.x - aim.x, r.z - aim.z) <
-          (overheadView ? Math.hypot(r.half, 7 * zoom) : res < 0.85 ? 14 : 22));
+      fallen.has(r) ||
+      (!hide &&
+        (view.quality === "HIGH" ||
+          Math.hypot(r.x - aim.x, r.z - aim.z) <
+            (overheadView
+              ? Math.hypot(r.half, 7 * zoom)
+              : res < 0.85
+                ? 14
+                : 22)));
   });
   footprints.forEach((m, i) => (m.visible = !menu && !shelves[i].visible));
   if (
@@ -159,13 +170,16 @@ export function render(menu: boolean, night: boolean, dt: number) {
       let i = racks.findIndex(
         (r) => Math.abs(p.x - r.x) < 0.8 && Math.abs(p.z - r.z) < r.half,
       );
-      p.g.visible = i < 0 || p === t.load;
+      p.g.visible = i < 0 || p === t.load || falling.has(p);
       if (!p.g.visible) groups[i].push(p.g);
     }
     stock = groups.map(mergeStock);
     scene.add(...stock);
   }
-  stock.forEach((g, i) => (g.visible = shelves[i].visible));
+  stock.forEach((g, i) => {
+    poseStock(i, g);
+    g.visible = shelves[i].visible;
+  });
   body.children.forEach((m) => {
     if (m instanceof T.Mesh && m.position.z > 0.8 && m.position.y > 1.55)
       m.visible = menu || mode !== 2;

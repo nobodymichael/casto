@@ -3,7 +3,9 @@ import { pallet, scene } from "./art";
 import { startPose, wallX, slots, racks } from "./map";
 import { width, goods } from "./products";
 import { body, nose, fork, mast, inner, wheels } from "./truck";
-import { Vector3 } from "three";
+import { advanceFalls, fallen, topple } from "./impact";
+import { bhp, szymon, patrol, resetPatrol } from "./people";
+import { Quaternion, Vector3 } from "three";
 export const keys = new Set<string>(),
   rad = Math.PI / 180,
   clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(x, b));
@@ -49,7 +51,7 @@ type Load = {
 export const items: Load[] = [];
 function draw(p: Load) {
   p.g.position.set(p.x, p.y, p.z);
-  p.g.rotation.y = -p.a;
+  p.g.rotation.set(0, -p.a, p.broken ? 0.085 : 0, "YXZ");
 }
 export const t = {
   x: startPose.x,
@@ -68,9 +70,15 @@ export const t = {
   placed: 0,
   distance: 0,
   damage: 0,
+  inspections: 0,
+  warning: 0,
+  crash: 0,
   ready: false,
 };
 export function reset() {
+  falling.clear();
+  fallen.clear();
+  resetPatrol();
   cart.visible = spill.visible = false;
   items.forEach((p) => {
     scene.remove(p.g);
@@ -95,6 +103,9 @@ export function reset() {
     placed: 0,
     distance: 0,
     damage: 0,
+    inspections: 0,
+    warning: 0,
+    crash: 0,
   });
   slots.forEach((s, i) => {
     if (s.filled)
@@ -127,9 +138,14 @@ function sync() {
   if (t.load) {
     let v = fork.localToWorld(offset.clone());
     Object.assign(t.load, { x: v.x, y: v.y, z: v.z, a: t.a + t.d + relative });
-    draw(t.load);
+    fork
+      .getWorldQuaternion(t.load.g.quaternion)
+      .multiply(yaw.setFromAxisAngle(up, -relative));
+    t.load.g.position.copy(v);
   }
 }
+const yaw = new Quaternion(),
+  up = new Vector3(0, 1, 0);
 let offset = new Vector3(),
   relative = 0;
 function local(p: { x: number; z: number }) {
@@ -142,13 +158,15 @@ function local(p: { x: number; z: number }) {
   };
 }
 function aligned(p: Load) {
+  if (falling.has(p) || fallen.has(rackOf(p)!)) return false;
   let { side, depth } = local(p);
   return (
     abs(side) < (t.real ? 0.09 : 0.18) &&
     abs(sin(t.a + t.d - p.a)) < (t.real ? 0.09 : 0.23) &&
     depth > 0.99 &&
     depth < (t.real ? 1.37 : 1.51) &&
-    abs(t.h - p.y - 0.1) < 0.064
+    abs(t.h - p.y - 0.1) < 0.064 &&
+    abs(t.tilt) < 0.055
   );
 }
 export function at(s: { x: number; y: number; z: number }) {
@@ -163,6 +181,7 @@ function support(p: Load) {
   let floor = 0;
   for (let s of slots)
     if (
+      !fallen.has(s.rack) &&
       abs(s.x - p.x) < 0.45 &&
       abs(s.z - p.z) < (2.49 - p.w) / 2 &&
       s.y <= p.y + 0.035 &&
@@ -179,6 +198,19 @@ function support(p: Load) {
       floor = Math.max(floor, q.y + q.h);
   return floor;
 }
+export const falling = new Map<Load, { speed: number; floor: number }>();
+function gravity(dt: number) {
+  for (const [p, f] of falling) {
+    f.speed += 9.81 * dt;
+    p.y = Math.max(f.floor, p.y - f.speed * dt);
+    p.g.position.y = p.y;
+    if (p.y === f.floor) {
+      falling.delete(p);
+      draw(p);
+      t.placed++;
+    }
+  }
+}
 export function drop() {
   let p = t.load;
   if (!p) return;
@@ -186,11 +218,14 @@ export function drop() {
   if (p.y - y > 0.3) {
     p.broken = true;
     t.damage++;
-    p.g.rotation.z = 0.085;
+  }
+  t.load = null;
+  if (p.y - y > 0.08) {
+    falling.set(p, { speed: 0, floor: y });
+    return;
   }
   p.y = y;
   draw(p);
-  t.load = null;
   t.placed++;
 }
 // Project both oriented pallet footprints onto the four separating axes.
@@ -206,9 +241,20 @@ function overlap(p: Load, q: Load) {
   }
   return true;
 }
+function rackOf(q: Load) {
+  return racks.find((r) => abs(r.x - q.x) < 0.7 && abs(r.z - q.z) < r.half);
+}
 function blocked() {
   let a = t.a + t.d,
     p = t.load;
+  for (const person of [bhp, szymon]) {
+    const pos = person.root.position;
+    if (p && hypot(p.x - pos.x, p.z - pos.z) < 0.55 + p.w * 0.5) return true;
+    if (t.h < 1.9)
+      for (const d of [0.8, 1.28, 1.75])
+        if (hypot(t.x + sin(a) * d - pos.x, t.z - cos(a) * d - pos.z) < 0.58)
+          return true;
+  }
   for (let side of [-0.32, 0.32]) {
     const x = t.x + sin(a) * 1.76 + cos(a) * (side + t.shift),
       z = t.z - cos(a) * 1.76 + sin(a) * (side + t.shift);
@@ -227,12 +273,22 @@ function blocked() {
       r = i === 0.54 ? 0.1 : i === 0.32 ? 0.28 : 0.54;
     if (cart.visible && hypot(x + 1, z) < r + 0.47) return true;
     if (x < -17.9 + r || x > wallX + 1.1 - r || abs(z) > 29.9 - r) return true;
-    for (let b of racks)
+    for (const person of [bhp, szymon]) {
+      const pos = person.root.position;
+      if (hypot(pos.x - x, pos.z - z) < r + 0.37) return true;
+    }
+    for (let b of racks) {
+      if (fallen.has(b)) {
+        if (abs(b.z - z) < b.half + r && x > b.left - r && x < b.right + r)
+          return true;
+        continue;
+      }
       if (
         abs(b.x - x) < b.depth / 2 + r &&
         abs(b.z - (b.dir * b.cap) / 2 - z) < b.half + b.cap / 2 + 0.06 + r
       )
-        return true;
+        return b;
+    }
     for (let q of items)
       if (
         q !== p &&
@@ -240,7 +296,7 @@ function blocked() {
         abs(q.x - x) < 0.47 + r &&
         abs(q.z - z) < 0.49 + r
       )
-        return true;
+        return rackOf(q) ?? true;
   }
   for (let q of items) {
     if (q === p) continue;
@@ -252,16 +308,17 @@ function blocked() {
       t.h > q.y + 0.166 &&
       t.h < q.y + q.h + 0.035
     )
-      return true;
+      return rackOf(q) ?? true;
     if (
       p &&
       p.y < q.y + q.h - 0.015 &&
       p.y + p.h > q.y + 0.015 &&
       overlap(p, q)
     )
-      return true;
+      return rackOf(q) ?? true;
   }
   for (let b of racks) {
+    if (fallen.has(b)) continue;
     const capZ = b.z - b.dir * (b.half + b.cap / 2);
     if (
       p &&
@@ -269,14 +326,14 @@ function blocked() {
       abs(p.x - b.x) < b.depth / 2 + 0.47 &&
       abs(p.z - capZ) < (b.cap + p.w) / 2
     )
-      return true;
+      return b;
     if (t.h < 2.3)
       for (const d of [0.8, 1.25, 1.75])
         if (
           abs(t.x + sin(a) * d - b.x) < b.depth / 2 + 0.18 &&
           abs(t.z - cos(a) * d - capZ) < b.cap / 2 + 0.18
         )
-          return true;
+          return b;
 
     for (let l = 1; l < b.levels; l++) {
       let x = t.x + sin(a) * 1.7,
@@ -287,7 +344,7 @@ function blocked() {
         t.h > l * 1.65 - 0.15 &&
         t.h < l * 1.65 + 0.045
       )
-        return true;
+        return b;
     }
     if (
       p &&
@@ -295,32 +352,47 @@ function blocked() {
       abs(p.z - b.z) < b.half + 0.05 + p.w / 2
     ) {
       for (let l = 1; l < b.levels; l++)
-        if (p.y < 1.65 * l - 0.02 && p.y + p.h > 1.65 * l - 0.17) return true;
+        if (p.y < 1.65 * l - 0.02 && p.y + p.h > 1.65 * l - 0.17) return b;
     }
     for (let i = 0; i <= b.bays; i++) {
       let { side, depth } = local({ x: b.x, z: b.z + b.posts[i] });
-      if (depth > 0 && depth < 2.4 && abs(side) < 0.36) return true;
+      if (depth > 0 && depth < 2.4 && abs(side) < 0.36) return b;
       if (
         p &&
         abs(p.x - b.x) < 1.1 &&
         abs(p.z - b.z - b.posts[i]) < p.w / 2 + 0.04
       )
-        return true;
+        return b;
     }
   }
   return false;
 }
 const input = (k: string) => Number(keys.has(k));
 export function step(dt: number) {
+  gravity(dt);
+  advanceFalls(dt);
+  patrol(dt, t.x, t.z);
+  t.crash = Math.max(0, t.crash - dt);
+  const guard = bhp.root.position;
+  const distance = hypot(t.x - guard.x, t.z - guard.z);
+  if (t.load && t.h > 1.5 && abs(t.v) > 0.08 && distance < 3.6 && !t.warning) {
+    t.inspections++;
+    t.warning = 1;
+  }
+  if (distance > 5 || !t.load || t.h < 1.3) t.warning = 0;
   const old = { ...t },
     mass = (t.load?.kg || 0) / 1200,
     gas = input("KeyW") - input("KeyS"),
     lift = input("ArrowUp") - input("ArrowDown");
   let speed = (t.h > 1.6 || abs(t.d) > 1.1 ? 0.68 : 3.4) / (1 + mass * 0.45);
   if (spill.visible && hypot(t.x - 6, t.z - 1) < 1.5) speed *= 0.32;
-  t.v += clamp(gas * speed - t.v, -dt * 2, dt * 2);
+  const acceleration = 2 / (1 + mass * 0.18);
+  t.v += clamp(gas * speed - t.v, -dt * acceleration, dt * acceleration);
+  if (t.warning) t.v = 0;
+
   if (input("Space") || !t.battery)
-    t.v = Math.sign(t.v) * Math.max(0, abs(old.v) - dt * 6);
+    t.v =
+      Math.sign(t.v) * Math.max(0, abs(old.v) - (dt * 6) / (1 + 0.38 * mass));
   let steer = input("KeyD") - input("KeyA");
   t.d = input("KeyX")
     ? t.d - clamp(t.d, -2 * dt, 2 * dt)
@@ -340,11 +412,12 @@ export function step(dt: number) {
     0.22,
   );
   t.tilt = clamp(
-    t.tilt + dt * 0.08 * (input("KeyQ") - input("KeyE")),
-    -0.055,
-    0.055,
+    t.tilt + dt * 0.13 * (input("KeyQ") - input("KeyE")),
+    -0.105,
+    0.105,
   );
-  const q = items.find(aligned);
+  const q = t.load ? undefined : items.find(aligned);
+  const prior = q ? { x: q.x, y: q.y, z: q.z, a: q.a } : null;
   t.ready = !!q;
   if (!t.load && lift > 0 && q && t.h >= q.y + 0.11) {
     offset = fork.worldToLocal(new Vector3(q.x, q.y, q.z));
@@ -357,14 +430,32 @@ export function step(dt: number) {
     5.55,
   );
   sync();
-  if (t.load && lift < 0 && t.load.y <= support(t.load) + 0.012) drop();
-  if (blocked()) {
-    const placed = t.placed;
-    Object.assign(t, old, { v: 0, hit: old.hit + 1 });
-    if (placed !== old.placed) t.load = null;
+  const collision = blocked();
+  if (collision) {
+    const energy = 0.5 * (1 + mass * 0.45) * t.v * t.v;
+    const down = typeof collision === "object" && topple(collision, energy);
+    if (t.load && !old.load) {
+      Object.assign(t.load, prior);
+      draw(t.load);
+    }
+    Object.assign(t, old, {
+      v: energy > 1 ? -t.v * 0.19 : 0,
+      hit: old.hit + 1,
+    });
+    if (down) {
+      t.damage++;
+      t.crash = 2.2;
+    }
+
     sync();
     return;
   }
+  if (
+    t.load &&
+    lift < 0 &&
+    t.load.y - 0.49 * abs(sin(t.tilt)) <= support(t.load) + 0.012
+  )
+    drop();
   t.distance += abs(travel);
   const burning = input("Space") && gas && t.battery > 0 && abs(t.v) < 0.35;
   const spin = burning ? (gas * 6) / (1 + mass) : 0;

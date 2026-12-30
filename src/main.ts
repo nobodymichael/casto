@@ -1,3 +1,4 @@
+import { fallen } from "./impact";
 import { rubber } from "./rubber";
 import { cart, spill } from "./events";
 import "@fontsource-variable/inter";
@@ -356,6 +357,12 @@ function terminal() {
       (pref.total ? "★ Pierwsze wydanie" : "☆ Pierwsze wydanie") +
       "</p>",
   );
+  if (fallen.size)
+    button("Wezwij ekipę • napraw regały", () => {
+      fallen.clear();
+      t.crash = 0;
+      hud();
+    });
   button("Wróć", hud, 0);
   if (mode === "Sandbox") {
     ui.querySelector("article")!.insertAdjacentHTML(
@@ -534,10 +541,23 @@ function loop(now: number) {
     frames = 0;
   }
   if (!paused) {
+    const incidents = fallen.size,
+      checks = t.inspections;
     let h = t.hit,
       p = t.placed;
     const steps = Math.max(1, Math.ceil(dt / 0.0225));
     for (let j = 0; j < steps; j++) step(dt / steps);
+    if (t.inspections !== checks) {
+      score -= 50;
+      tone(1250, 0.4);
+      message("BHP • Opuść paletę poniżej 1,3 m • −50 pkt");
+    }
+    if (fallen.size > incidents) {
+      score -= 100;
+      tone(52, 0.9);
+      tone(147, 0.6);
+      message("Regał przewrócony • naprawa w terminalu • −100 pkt");
+    }
     hold = keys.has("KeyR") ? hold + dt : 0;
     if (hold > 1.3) {
       drop();
@@ -582,8 +602,9 @@ function loop(now: number) {
       );
       get("task").textContent = task;
       get("cam").textContent = cams[view.mode];
-      get("hint").textContent =
-        Math.abs(t.slip) > 1
+      get("hint").textContent = t.warning
+        ? "BHP • Opuść paletę poniżej 1,3 m • −50 pkt"
+        : Math.abs(t.slip) > 1
           ? "Poślizg • " +
             Math.round((Math.abs(t.slip) * 60) / (0.46 * Math.PI)) +
             " obr./min"

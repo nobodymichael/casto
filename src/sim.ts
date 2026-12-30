@@ -1,7 +1,7 @@
 import { burst, fragments } from "./burst";
 import { onFloor, floorState, resetFloor, humanAt, aisleAt } from "./floor";
 import { boundary, secured } from "./store";
-import { drive, flex, rest, controls } from "./dynamics";
+import { slide, drive, flex, rest, controls } from "./dynamics";
 import { cart, spill } from "./events";
 import { pallet, scene } from "./art";
 import { startPose, wallX, slots, racks } from "./map";
@@ -523,7 +523,14 @@ export function step(dt: number) {
     grip,
   );
   if (t.warning) t.v = 0;
-  if (!t.real && !slow && abs(t.d) > 0.22 && abs(t.v) > 1.65)
+  if (
+    !t.real &&
+    !slow &&
+    !input("Space") &&
+    abs(t.sideSpeed) < 0.3 &&
+    abs(t.d) > 0.22 &&
+    abs(t.v) > 1.65
+  )
     t.v = Math.sign(t.v) * Math.max(1.65, abs(t.v) - dt * 4.5);
 
   const steer = input("KeyD") - input("KeyA");
@@ -536,6 +543,7 @@ export function step(dt: number) {
         -Math.PI / 2,
         Math.PI / 2,
       );
+  slide(t, dt, !!input("Space"), slow, mass, grip);
   // Two rolling axles with lateral scrub near standstill while steering against the brake.
   const travel = t.v * dt,
     L = 1.57,
@@ -546,11 +554,19 @@ export function step(dt: number) {
     t.d = clamp(old.d - (travel * sin(old.d)) / L, -Math.PI / 2, Math.PI / 2);
   const mid = (old.d + t.d) / 2,
     bend = (t.d - old.d) * Math.min(1, abs(t.v) / 0.12);
-  const turn = (travel * sin(mid) - B * bend * cos(mid)) / (L + B * cos(mid));
+  const lateral = t.sideSpeed * dt;
+  const turn =
+    (travel * sin(mid) - lateral - B * bend * cos(mid)) / (L + B * cos(mid));
   const rearTravel = travel * cos(mid) + B * (turn + bend) * sin(mid);
   const heading = t.a + turn * 0.5;
-  t.x += rearTravel * sin(heading) + L * (sin(t.a + turn) - sin(t.a));
-  t.z += -rearTravel * cos(heading) - L * (cos(t.a + turn) - cos(t.a));
+  t.x +=
+    lateral * cos(heading) +
+    rearTravel * sin(heading) +
+    L * (sin(t.a + turn) - sin(t.a));
+  t.z +=
+    lateral * sin(heading) -
+    rearTravel * cos(heading) -
+    L * (cos(t.a + turn) - cos(t.a));
   t.a += turn;
   flex(
     t,
@@ -600,6 +616,7 @@ export function step(dt: number) {
     }
     Object.assign(t, old, {
       v: t.real && energy > 1 ? -t.v * 0.19 : 0,
+      sideSpeed: 0,
       hit: old.hit + 1,
     });
     t.thrust = 0;

@@ -67,13 +67,17 @@ export function engine(
   throttle: boolean,
   mass: number,
   down: boolean,
+  sideSpeed = 0,
 ) {
   if (!ctx) return;
   master.gain.setTargetAtTime(level, ctx.currentTime, 0.03);
   const rpm = Math.abs(speed + slip),
     load = throttle ? 1 : 0.48,
     moving = Math.min(1, rpm * 2);
-  const spin = Math.min(1, Math.abs(slip) / 4);
+  const spin = Math.min(
+    1,
+    Math.max(Math.abs(slip) / 4, Math.abs(sideSpeed) / 2),
+  );
   driveLoop(0.68 + rpm * 0.145, moving * (0.36 + 0.12 * mass) * load);
   pumpLoop(down ? 0.64 : 1 - mass * 0.17, lifting ? (down ? 0.09 : 0.26) : 0);
   reverseLoop(1, speed < -0.08 ? 0.18 : 0);

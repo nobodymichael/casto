@@ -31,15 +31,17 @@ let timer = 0,
   index = 0;
 export function rubber(dt: number, menu: boolean) {
   timer -= dt;
-  if (dt > 0 && !menu && Math.abs(t.slip) > 1 && timer <= 0) {
-    timer = 0.075;
-    for (const i of [1, 3]) {
+  const drift = Math.abs(t.sideSpeed) > 0.45;
+  if (dt > 0 && !menu && (drift || Math.abs(t.slip) > 1) && timer <= 0) {
+    timer = drift ? 0.045 : 0.075;
+    for (const i of drift ? [0, 2] : [1, 3]) {
       const p = pool[index++ % pool.length];
       p.life = 0;
       wheels[i].getWorldPosition(p.cloud.position);
       p.track.position.copy(p.cloud.position);
       p.track.position.y = 0.014;
-      p.track.rotation.y = -t.a - t.d;
+      p.track.rotation.y =
+        -t.a - (drift ? Math.atan2(t.sideSpeed, t.v * Math.cos(t.d)) : t.d);
     }
   }
   for (const p of pool) {

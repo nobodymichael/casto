@@ -89,3 +89,7 @@ W ustawieniach grafiki można przełączać tryb PIXEL oraz zwykłe skalowanie. 
 Alejki 45, 47 i 49 mają dwa poziomy wystawowe bez adresów paletowych. W pozostałych alejkach poziom 0 jest przeznaczony na sprzedaż. Po prawej od 55 stoi stolarnia z paletami OSB. Przy bramie jest ekspozycja płyt 2800 × 2070 mm. Płyty GK znajdują się przy kasie. Nazwy serii i znaki graficzne wymyślono na potrzeby gry.
 
 Przegub ma osobne odległości do tylnej i przedniej osi (1,57 i 0,22 m). Przy bardzo małej prędkości model dopuszcza boczne szorowanie opon. Jedyną kamerą jazdy jest TPP. Napęd, hydraulika i puls cofania wykorzystują przetworzone próbki z efektu wygenerowanego w Sound.
+
+## Drift
+
+Na szerokim przejeździe rozpędź wózek do 15–20 km/h. Skręć do około 25–35° i krótko naciśnij spację lub pedał hamulca na ekranie. Puść hamulec i skręć w przeciwną stronę, potem wyprostuj przegub klawiszem X. Wskaźnik DRIFT pokazuje kąt znoszenia tylnej osi. Na śliskiej nawierzchni tył dłużej odzyskuje przyczepność. Shift wyłącza poślizg boczny podczas precyzyjnego podjazdu.

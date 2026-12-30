@@ -372,7 +372,7 @@ function terminal() {
     "Terminal • " + score + " pkt",
     "<p>" +
       task +
-      "</p><p>F wysiądź lub wsiądź • G barierka przy wejściu • Zamknij oba końce pustej alejki przed pracą na wysokości.<br>W/S jazda • A/D skręt • X prostowanie • Spacja hamulec • 1–9 gaz 10–90%, 0 pełny gaz • W + Spacja lub gaz + hamulec — palenie gumy<br>↑ ↓ wysokość • ← → przesuw • Q/E pochylenie • Shift / ± wolny podjazd i precyzja • Obracaj kierownicę, przesuń palec w dół na gazie, żeby go ująć<br>H klakson • L światła • B kogut • M mapa • R przytrzymaj, aby wrócić</p><p>Ćwiczenie 58-04-3 — skręć D do 90°, podnieś widły do 5,04 m. Podjedź powoli, aż zobaczysz „Podnieś”. Unieś o 15 cm, wycofaj i opuść na poziom 1.</p><p>Rekord " +
+      "</p><p>F wysiądź lub wsiądź • G barierka przy wejściu • Zamknij oba końce pustej alejki przed pracą na wysokości.<br>W/S jazda • A/D skręt • X prostowanie • Spacja hamulec • przy szybkim skręcie krótko hamuj, żeby zarzucić tyłem • 1–9 gaz 10–90%, 0 pełny gaz • W + Spacja lub gaz + hamulec — palenie gumy<br>↑ ↓ wysokość • ← → przesuw • Q/E pochylenie • Shift / ± wolny podjazd i precyzja • Obracaj kierownicę, przesuń palec w dół na gazie, żeby go ująć<br>H klakson • L światła • B kogut • M mapa • R przytrzymaj, aby wrócić</p><p>Ćwiczenie 58-04-3 — skręć D do 90°, podnieś widły do 5,04 m. Podjedź powoli, aż zobaczysz „Podnieś”. Unieś o 15 cm, wycofaj i opuść na poziom 1.</p><p>Rekord " +
       pref.best +
       " pkt • " +
       (pref.total ? "★ Pierwsze wydanie" : "☆ Pierwsze wydanie") +
@@ -769,19 +769,30 @@ function loop(now: number) {
         mode === "Sandbox" && sandbox.chaos ? "P • Demolka" : task;
       get("hint").textContent = t.warning
         ? "BHP • " + floorState.violation + " • −50 pkt"
-        : Math.abs(t.slip) > 1
-          ? "Poślizg • " +
-            Math.round((Math.abs(t.slip) * 60) / (0.46 * Math.PI)) +
-            " obr./min"
-          : timeout > now
-            ? hint
-            : t.load
-              ? goods[t.load.i][0] + " • " + t.load.kg + " kg"
-              : t.ready
-                ? "Widły wsunięte • Podnieś ↑"
-                : t.hit !== h
-                  ? "Przeszkoda"
-                  : "";
+        : Math.abs(t.sideSpeed) > 0.45
+          ? "DRIFT • " +
+            Math.round(
+              (Math.atan2(
+                Math.abs(t.sideSpeed),
+                Math.abs(t.v * Math.cos(t.d)),
+              ) *
+                180) /
+                Math.PI,
+            ) +
+            "°"
+          : Math.abs(t.slip) > 1
+            ? "Poślizg • " +
+              Math.round((Math.abs(t.slip) * 60) / (0.46 * Math.PI)) +
+              " obr./min"
+            : timeout > now
+              ? hint
+              : t.load
+                ? goods[t.load.i][0] + " • " + t.load.kg + " kg"
+                : t.ready
+                  ? "Widły wsunięte • Podnieś ↑"
+                  : t.hit !== h
+                    ? "Przeszkoda"
+                    : "";
       ui.querySelector(".metrics")!.innerHTML =
         "<b>" +
         clock() +
@@ -856,6 +867,7 @@ function loop(now: number) {
     !paused && (keys.has("KeyW") || keys.has("KeyS")),
     (t.load?.kg || 0) / 1600,
     keys.has("ArrowDown"),
+    paused ? 0 : t.sideSpeed,
   );
   rubber(paused ? 0 : dt, !mode);
   render(!mode, mode === "Nocka", dt);

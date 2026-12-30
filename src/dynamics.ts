@@ -1,6 +1,7 @@
 // SI units. Steering deltas come from the physical sweep of the touch wheel.
 export const controls = { turn: 0, pedal: 1 };
 export const rest = {
+  sideSpeed: 0,
   thrust: 0,
   pitch: 0,
   roll: 0,
@@ -83,4 +84,36 @@ export function flex(
     dt * ((rollTarget - s.roll) * frequency ** 2 - damping * s.rollRate);
   s.pitch = limit(s.pitch + s.pitchRate * dt, 0.12);
   s.roll = limit(s.roll + s.rollRate * dt, 0.13);
+}
+
+// Rear axle lateral velocity (m/s, positive to the right of the cab).
+// A braked tyre has less lateral grip. Countersteer restores it faster.
+export function slide(
+  state: typeof rest & { v: number; d: number },
+  dt: number,
+  brake: boolean,
+  slow: boolean,
+  mass: number,
+  grip: number,
+) {
+  const speed = Math.abs(state.v);
+  if (slow || speed < 0.85) {
+    state.sideSpeed = 0;
+    return;
+  }
+  const steer = Math.sin(state.d) * Math.sign(state.v);
+  const demand = (speed * speed * Math.abs(steer)) / 1.79;
+  const threshold = grip * (brake ? 1.05 : 5.25) * (1 + 0.22 * mass);
+  const excess = Math.max(0, demand - threshold);
+  const counter = steer * state.sideSpeed > 0.025;
+  const kick = (excess * (brake ? 3.9 : 1.55)) / (1 + 0.42 * mass);
+  const decay = counter ? 7.5 : brake ? 1.4 : 2.55 * grip;
+  const fade = Math.min(1, (speed - 0.85) / 1.55);
+  const target = -Math.sign(steer) * kick * fade;
+  state.sideSpeed = limit(
+    state.sideSpeed * Math.exp(-dt * decay) +
+      (target * (1 - Math.exp(-dt * decay))) / decay,
+    speed * 0.73 * fade,
+  );
+  if (Math.abs(state.sideSpeed) < 0.008 && !excess) state.sideSpeed = 0;
 }

@@ -38,10 +38,26 @@ assert.ok(
 assert.ok(empty.coast > 16 && empty.coast < 20);
 assert.ok(heavy.stopping > empty.stopping && heavy.speeds[0] < empty.speeds[0]);
 assert.ok(heavy.peak > 0.25 && empty.peak < 0.01);
-const steady=[.25,.5,.75,1].map(gas=>{
- const state={...rest,v:0}
- for(let i=0;i<2400;i++)state.v=drive(state,1/120,gas,false,false,0,1)
- return state.v*3.6
-})
-console.log("25%, 50%, 75%, 100%",steady)
-assert.ok(steady.every((v,i)=>!i||v>steady[i-1]))
+const steady = [0.25, 0.5, 0.75, 1].map((gas) => {
+  const state = { ...rest, v: 0 };
+  for (let i = 0; i < 2400; i++)
+    state.v = drive(state, 1 / 120, gas, false, false, 0, 1);
+  return state.v * 3.6;
+});
+console.log("25%, 50%, 75%, 100%", steady);
+assert.ok(steady.every((v, i) => !i || v > steady[i - 1]));
+import { slide } from "./src/dynamics.ts";
+function drift(v, d, brake, slow = false, kg = 0) {
+  const s = { ...rest, v, d };
+  for (let i = 0; i < 20; i++) slide(s, 1 / 120, brake, slow, kg / 1200, 1);
+  return s.sideSpeed;
+}
+const rear = drift(5, 0.45, true);
+assert(rear < -0.8);
+assert.equal(drift(5, -0.45, true), -rear);
+assert.equal(drift(5, 0, true), 0);
+assert.equal(drift(1, 0.45, true), 0);
+assert.equal(drift(5, 0.45, true, true), 0);
+assert(Math.abs(drift(5, 0.45, false)) < Math.abs(rear));
+assert(Math.abs(drift(5, 0.45, true, false, 1600)) < Math.abs(rear));
+console.log("rear slip m/s", rear);

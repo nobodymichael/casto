@@ -128,6 +128,27 @@ export function run(test: string) {
     show();
     return !fallen.size && t.hit > 0;
   }
+  if (test === "drift" || test === "driftRack") {
+    Object.assign(t, {
+      x: 1.5,
+      z: test === "driftRack" ? 24.1 : 26.4,
+      v: 5.5,
+      d: 0.48,
+    });
+    advance(12, "Space");
+    const slip = t.sideSpeed;
+    const rearX = t.x - 1.57 * Math.sin(t.a);
+    show();
+    advance(40, "KeyA");
+    if (test === "driftRack") return t.hit > 0 && Math.abs(t.sideSpeed) < 0.35;
+    if (t.hit || Math.abs(t.sideSpeed) >= 0.35 || rearX >= 1.43 || slip >= -0.8)
+      throw Error(
+        JSON.stringify({ slip, rearX, end: t.sideSpeed, hits: t.hit }),
+      );
+    return (
+      slip < -0.8 && rearX < 1.43 && Math.abs(t.sideSpeed) < 0.35 && t.hit === 0
+    );
+  }
   if (test === "hinge") {
     Object.assign(t, { x: 1.5, z: 24.1 });
     const { x, z } = t;

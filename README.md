@@ -49,7 +49,7 @@ Po npm run standalone uruchom npm run preview na porcie 4173, a następnie npm t
 
 ## Publikacja
 
-W [ustawieniach Pages](https://github.com/nobodymichael/casto/settings/pages) wybierz GitHub Actions jako źródło. Uruchom [Pages](https://github.com/nobodymichael/casto/actions/workflows/pages.yml) ręcznie albo wypchnij commit na main. Workflow zapisuje CASTO-offline również wtedy, gdy Pages jest nieaktywne. Docelowy adres to https://nobodymichael.github.io/casto/.
+GitHub Pages publikuje katalog główny gałęzi main. Przed wysłaniem zmian uruchom npm run pages i dołącz wygenerowany index.html oraz pliki PWA do commita. Szablon źródłowy jest w client/index.html. Po zmianie źródła na GitHub Actions workflow publikuje dist. Adres gry to https://nobodymichael.github.io/casto/.
 
 ## Model i ograniczenia
 

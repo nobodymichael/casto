@@ -37,7 +37,7 @@ jobs:
           if gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type | grep -qx workflow; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Włącz GitHub Actions w Settings → Pages i ponów workflow."
+            echo "Publikację z głównego katalogu main obsługuje GitHub Pages."
           fi
   publish:
     needs: build

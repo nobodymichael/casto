@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
     "preview": "vite preview",
-    "standalone": "npm run build && node standalone.mjs"
+    "standalone": "npm run build && node standalone.mjs",
+    "pages": "npm run standalone && node pages.mjs"
   },
   "repository": {
     "type": "git",

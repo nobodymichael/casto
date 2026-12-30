@@ -516,3 +516,71 @@ pre {
     padding: 8px;
   }
 }
+.touch.foot div:first-of-type {
+  position: static;
+  transform: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.touch.foot div:first-of-type button {
+  width: 53px;
+  height: 48px;
+  min-height: 44px;
+  font-size: 19px;
+  grid-column: auto;
+}
+.touch.foot div:first-of-type button[data-k="KeyW"] {
+  grid-column: 2;
+  grid-row: 1;
+  background: #202632e8;
+}
+.touch.foot button[data-k="KeyA"] {
+  grid-row: 2;
+}
+.touch.foot button[data-k="KeyD"] {
+  grid-column: 3 !important;
+  grid-row: 2;
+}
+.touch.foot button[data-k="KeyS"] {
+  grid-column: 2 !important;
+  grid-row: 2;
+}
+.touch.foot button[data-k="ShiftLeft"] {
+  font-size: 12px !important;
+  grid-row: 1;
+  grid-column: 1 !important;
+}
+#board,
+#rail {
+  color: #ffda3b;
+}
+.map {
+  background: linear-gradient(#304558 14.8%, #152232 15% 68%, #425061 69%);
+  width: min(100%, 36vh);
+  aspect-ratio: 3/5;
+}
+.map strong {
+  white-space: nowrap;
+  font-size: clamp(9px, 1.35vh, 13px);
+}
+article:has(.map) {
+  width: min(620px, 96vw);
+}
+@media (max-height: 500px) {
+  article .map {
+    height: 74vh;
+    width: 100%;
+  }
+  article:has(.map) {
+    grid-template-columns: 56% 1fr;
+  }
+}
+@media (max-width: 850px) {
+  .bar {
+    font-size: 10px;
+    gap: 3px;
+  }
+  .bar button {
+    padding: 8px 6px;
+  }
+}

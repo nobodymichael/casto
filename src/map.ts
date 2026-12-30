@@ -48,13 +48,18 @@ const sections = [
     ],
   },
 ];
-export const wallX = 8.12,
+export const wallX = 9.37,
   crossHalf = 1.8;
 export const aisles = sections.flatMap(
   ({ dimensions, offset, dir, bays, pitch, cap }) => {
     let edge =
-      wallX - dimensions.reduce((x, [island, gap]) => x + island + gap, 0);
-    return dimensions.map(([island, gap], i) => {
+      wallX -
+      dimensions.reduce(
+        (x, [island, gap]) => x + island + Math.max(3.65, gap + 1.25),
+        0,
+      );
+    return dimensions.map(([island, base], i) => {
+      const gap = Math.max(3.65, base + 1.25);
       const [id, name, types] = rows[offset + i];
       const left = edge + island,
         right = left + gap;

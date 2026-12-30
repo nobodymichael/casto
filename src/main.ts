@@ -1,3 +1,12 @@
+import {
+  floorState,
+  person,
+  board,
+  toggleBarrier,
+  nearestBarrier,
+  aisleAt,
+} from "./floor";
+import { secured, barriers } from "./store";
 import { controls, rest } from "./dynamics";
 import { fallen } from "./impact";
 import { rubber } from "./rubber";
@@ -196,6 +205,7 @@ function start(m: string, from = 405, to = 900) {
   end = to;
   radio = from + 65;
   reset();
+  floorState.night = m === "Nocka";
   Object.assign(view, {
     mode: 0,
     orbit: 0,
@@ -352,7 +362,7 @@ function terminal() {
     "Terminal • " + score + " pkt",
     "<p>" +
       task +
-      "</p><p>W/S jazda • A/D skręt • X prostowanie • Spacja hamulec • 1–9 gaz 10–90%, 0 pełny gaz • W + Spacja lub gaz + hamulec — palenie gumy<br>↑ ↓ wysokość • ← → przesuw • Q/E pochylenie • Shift / ± wolny podjazd i precyzja • Obracaj kierownicę, przesuń palec w dół na gazie, żeby go ująć<br>C kamera • H klakson • L światła • B kogut • M mapa • R przytrzymaj, aby wrócić</p><p>Ćwiczenie 58-04-3 — skręć D do 90°, podnieś widły do 5,04 m. Podjedź powoli, aż zobaczysz „Podnieś”. Unieś o 15 cm, wycofaj i opuść na poziom 0.</p><p>Rekord " +
+      "</p><p>F wysiądź lub wsiądź • G barierka przy wejściu • Zamknij oba końce pustej alejki przed pracą na wysokości.<br>W/S jazda • A/D skręt • X prostowanie • Spacja hamulec • 1–9 gaz 10–90%, 0 pełny gaz • W + Spacja lub gaz + hamulec — palenie gumy<br>↑ ↓ wysokość • ← → przesuw • Q/E pochylenie • Shift / ± wolny podjazd i precyzja • Obracaj kierownicę, przesuń palec w dół na gazie, żeby go ująć<br>C kamera • H klakson • L światła • B kogut • M mapa • R przytrzymaj, aby wrócić</p><p>Ćwiczenie 58-04-3 — skręć D do 90°, podnieś widły do 5,04 m. Podjedź powoli, aż zobaczysz „Podnieś”. Unieś o 15 cm, wycofaj i opuść na poziom 0.</p><p>Rekord " +
       pref.best +
       " pkt • " +
       (pref.total ? "★ Pierwsze wydanie" : "☆ Pierwsze wydanie") +
@@ -388,22 +398,38 @@ function terminal() {
   });
 }
 function map() {
+  const who = floorState.walking ? person : t;
+  const X = (x: number) => ((x + 48) / 59) * 100,
+    Y = (z: number) => ((z + 46) / 108) * 100;
+  const label = (x: number, z: number, name: string) =>
+    `<strong style="left:${X(x)}%;top:${Y(z)}%">${name}</strong>`;
+  const html =
+    racks
+      .map(
+        (r) =>
+          `<i style="left:${X(r.x - r.depth / 2)}%;width:${(r.depth / 59) * 100}%;top:${Y(r.z - r.half - (r.dir > 0 ? r.cap : 0))}%;height:${((r.half * 2 + r.cap) / 108) * 100}%"></i>`,
+      )
+      .join("") +
+    aisles
+      .map((a) => label(a.left + a.gap / 2, a.dir * 6, String(a.id)))
+      .join("") +
+    barriers
+      .filter((b) => b.rail.visible)
+      .map((b) => label(b.x, b.z, "⛔"))
+      .join("") +
+    label(-18, -39, "MAGAZYN") +
+    label(-7, -27, "Stolarnia") +
+    label(-35, -14, "Sklep") +
+    label(-37, 14, "Kasy") +
+    label(-3, 30, "Kasa • Brama") +
+    label(-17, 48, "PARKING") +
+    label(4, 38, "Kamil") +
+    `<b style="left:${X(who.x)}%;top:${Y(who.z)}%">●</b>`;
   panel(
-    "Dział BUILDING",
+    "Plan sklepu",
     '<div class="map">' +
-      racks
-        .map(
-          (r) =>
-            `<i style="left:${((r.x - r.depth / 2 + 18) / 28) * 100}%;width:${(r.depth / 28) * 100}%;top:${((30 + r.z - r.half - (r.dir > 0 ? r.cap : 0)) / 60) * 100}%;height:${((r.half * 2 + r.cap) / 60) * 100}%"></i>`,
-        )
-        .join("") +
-      aisles
-        .map(
-          (a) =>
-            `<strong style="left:${((18 + a.left + a.gap / 2) / 28) * 100}%;top:${50 + a.dir * 7}%">${a.id}</strong>`,
-        )
-        .join("") +
-      `<b style="left:${((t.x + 18) / 28) * 100}%;top:${((t.z + 30) / 60) * 100}%">●</b></div><p>Od lewej • ` +
+      html +
+      "</div><p>Za 55 • stolarnia i brama magazynu<br>Przy 58 • kasa i wyjazd na parking<br>Palarnia • na zewnątrz przy bramie<br>Strefy od lewej • " +
       zones.map((z) => z[0]).join(" · ") +
       "</p>",
   );
@@ -420,6 +446,27 @@ function action(k: string) {
     return;
   }
   if (paused) return;
+  if (k === "KeyF") {
+    const before = floorState.walking,
+      result = board(t, items);
+    if (before !== floorState.walking) {
+      view.mode = 0;
+      view.orbit = 0;
+      view.zoom = 1;
+      hud();
+    }
+    message(result);
+    return;
+  }
+  if (k === "KeyG") {
+    message(toggleBarrier(t));
+    tone(530);
+    return;
+  }
+  if (floorState.walking) {
+    keys.add(k);
+    return;
+  }
   if (/^Digit[0-9]$/.test(k)) {
     controls.pedal = (Number(k.slice(-1)) || 10) / 10;
     message("Gaz • " + Math.round(controls.pedal * 100) + "%");
@@ -444,7 +491,7 @@ function hud() {
   keys.clear();
   hold = 0;
   ui.innerHTML =
-    '<div class="bar"><div class="job" id="task"></div><button data-k="Tab">Terminal</button><button data-k="KeyM">Mapa</button><button data-k="KeyC" id="cam">ISO</button><button data-k="Escape">Ⅱ</button></div><div class="metrics"></div><div id="hint"></div><pre hidden></pre><div class="touch" style="opacity:' +
+    '<div class="bar"><div class="job" id="task"></div><button data-k="KeyF" id="board">Wysiądź</button><button data-k="KeyG" id="rail">Barierka</button><button data-k="Tab">Terminal</button><button data-k="KeyM">Mapa</button><button data-k="KeyC" id="cam">ISO</button><button data-k="Escape">Ⅱ</button></div><div class="metrics"></div><div id="hint"></div><pre hidden></pre><div class="touch" style="opacity:' +
     pref.opacity +
     '">' +
     [
@@ -466,6 +513,15 @@ function hud() {
       )
       .join("") +
     "</div>";
+  get("rail").style.display = floorState.walking ? "flex" : "none";
+  get("board").textContent = floorState.walking ? "F · Wsiądź" : "F · Wysiądź";
+  get("cam").style.display = floorState.walking ? "none" : "flex";
+  if (floorState.walking) {
+    const touch = ui.querySelector(".touch")!;
+    touch.classList.add("foot");
+    touch.innerHTML =
+      '<div><button data-k="KeyA">←</button><button data-k="KeyW">↑</button><button data-k="KeyD">→</button><button data-k="ShiftLeft">Bieg</button><button data-k="KeyS">↓</button></div>';
+  }
   const wheel = document.createElement("button");
   wheel.className = "wheel";
   wheel.innerHTML = `<svg viewBox="0 0 120 120" stroke-linejoin="round">
@@ -477,7 +533,7 @@ function hud() {
  <path d="M40 53L52 39H68L80 53 74 75 60 81 46 75Z"/>
  </g><path fill="#96a9b5" d="M54 56L60 52 66 56V64L60 68 54 64Z"/><path stroke="#ffcd22" stroke-width="6" d="M60 2V13"/>
  </svg>`;
-  ui.querySelector(".touch")!.prepend(wheel);
+  if (!floorState.walking) ui.querySelector(".touch")!.prepend(wheel);
   wheel.onpointerdown = (e) => {
     wheel.setPointerCapture(e.pointerId);
     const bounds = wheel.getBoundingClientRect();
@@ -505,7 +561,7 @@ function hud() {
     let k = b.dataset.k!;
     b.onpointerdown = (e) => {
       b.setPointerCapture(e.pointerId);
-      if (k === "KeyW" || k === "KeyS") {
+      if (!floorState.walking && (k === "KeyW" || k === "KeyS")) {
         const rect = b.getBoundingClientRect();
         const throttle = (p: PointerEvent) => {
           controls.pedal = clamp(
@@ -524,7 +580,7 @@ function hud() {
     b.onlostpointercapture = () => {
       keys.delete(k);
       b.onpointermove = null;
-      if (k === "KeyW" || k === "KeyS") {
+      if (!floorState.walking && (k === "KeyW" || k === "KeyS")) {
         controls.pedal = 1;
         b.style.boxShadow = "";
       }
@@ -554,7 +610,7 @@ canvas.onpointermove = (e) => {
     let dist = (a: PointerEvent) => Math.hypot(a.x - q.x, a.y - q.y);
     view.zoom = clamp(view.zoom + (dist(p) - dist(e)) * 0.004, 0.55, 1.55);
   } else {
-    view.orbit += (e.x - p.x) * 0.007;
+    if (!floorState.walking) view.orbit += (e.x - p.x) * 0.007;
     view.pitch = clamp(view.pitch + (e.y - p.y) * 0.006, 0.1, 1.35);
   }
   points.set(e.pointerId, e);
@@ -587,7 +643,7 @@ function loop(now: number) {
     if (t.inspections !== checks) {
       score -= 50;
       tone(1250, 0.4);
-      message("BHP • Opuść paletę poniżej 1,3 m • −50 pkt");
+      message("BHP • " + floorState.violation + " • −50 pkt");
     }
     if (fallen.size > incidents) {
       score -= 100;
@@ -595,7 +651,7 @@ function loop(now: number) {
       tone(147, 0.6);
       message("Regał przewrócony • naprawa w terminalu • −100 pkt");
     }
-    hold = keys.has("KeyR") ? hold + dt : 0;
+    hold = !floorState.walking && keys.has("KeyR") ? hold + dt : 0;
     if (hold > 1.3) {
       drop();
       Object.assign(t, {
@@ -629,7 +685,7 @@ function loop(now: number) {
           t.x < a.right,
       );
       const wheel = ui.querySelector<HTMLElement>(".wheel svg")!;
-      wheel.style.transform = "rotate(" + t.d * 2 + "rad)";
+      if (wheel) wheel.style.transform = "rotate(" + t.d * 2 + "rad)";
       const near = slots.find(
         (s) =>
           s.rack.id === alley?.id &&
@@ -641,7 +697,7 @@ function loop(now: number) {
       get("task").textContent = task;
       get("cam").textContent = cams[view.mode];
       get("hint").textContent = t.warning
-        ? "BHP • Opuść paletę poniżej 1,3 m • −50 pkt"
+        ? "BHP • " + floorState.violation + " • −50 pkt"
         : Math.abs(t.slip) > 1
           ? "Poślizg • " +
             Math.round((Math.abs(t.slip) * 60) / (0.46 * Math.PI)) +
@@ -680,6 +736,34 @@ function loop(now: number) {
         "%　" +
         score +
         " pkt";
+      if (floorState.walking) {
+        const gate = nearestBarrier(),
+          at = aisleAt(person.x, person.z);
+        const distance = Math.hypot(person.x - t.x, person.z - t.z);
+        get("task").textContent =
+          "Pieszo • wózek " + distance.toFixed(1) + " m";
+        get("rail").textContent = gate
+          ? gate.rail.visible
+            ? "G · Otwórz"
+            : "G · Zamknij"
+          : "G · Barierka";
+        get("hint").textContent =
+          timeout > now
+            ? hint
+            : gate
+              ? "G • Barierka " + gate.id
+              : distance < 2.6
+                ? "F • Wsiądź"
+                : "";
+        ui.querySelector(".metrics")!.textContent = at
+          ? "Alejka " +
+            at.id +
+            (secured(at.id) ? " • zabezpieczona" : " • otwarta")
+          : "Pieszo • WASD";
+      } else if (timeout < now && !t.warning && floorState.watch)
+        get("hint").textContent = "BHP • kontrola w pobliżu";
+      else if (!get("hint").textContent && alley && secured(alley.id))
+        get("hint").textContent = "Alejka " + alley.id + " zabezpieczona";
       let pre = ui.querySelector("pre")!;
       pre.hidden = !debug;
       pre.textContent =

@@ -29,8 +29,8 @@ try {
   const click = (label) => p.getByText(label).evaluate((e) => e.click());
   await click("Rozpocznij zmianę");
   await click("Poranna", { exact: false });
-  async function run(key, count) {
-    const precise = key === "s" || (key === "w" && count > 10);
+  async function run(key, count, walking = false) {
+    const precise = !walking && (key === "s" || (key === "w" && count > 10));
     if (precise) await p.keyboard.down("ShiftLeft");
     if (key) await p.keyboard.down(key);
     let result = await p.evaluate((n) => {
@@ -49,6 +49,16 @@ try {
     console.log(key, count, result.join(" "));
     return result.join(" ");
   }
+  for (const [key, n] of [
+    ["f", 1],
+    ["w", 41],
+    ["g", 1],
+    ["s", 62],
+    ["g", 1],
+    ["w", 22],
+    ["f", 1],
+  ])
+    await run(key, n, true);
   await run("d", 15);
   await run("ArrowUp", 52);
   assert.match(await run("w", 24), /0.0 km|Podnieś/);
@@ -72,6 +82,16 @@ try {
   await p.keyboard.press("Escape");
   await click("Menu główne");
   await click("Sandbox");
+  for (const [key, n] of [
+    ["f", 1],
+    ["w", 41],
+    ["g", 1],
+    ["s", 62],
+    ["g", 1],
+    ["w", 22],
+    ["f", 1],
+  ])
+    await run(key, n, true);
   await run("d", 15);
   await run("ArrowUp", 52);
   await run("w", 24);

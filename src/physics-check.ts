@@ -1,4 +1,6 @@
-import { t, step, spawn, reset, keys, drop } from "./sim";
+import { board, person, customers, floorState, toggleBarrier } from "./floor";
+import { gates, secured } from "./store";
+import { t, items, step, spawn, reset, keys, drop } from "./sim";
 import { render, view } from "./view";
 import { bhp } from "./people";
 import { fallen } from "./impact";
@@ -10,13 +12,87 @@ function advance(n: number, ...inputs: string[]) {
 }
 export function run(test: string) {
   reset();
+  t.real = false;
   keys.clear();
   view.zoom = 0.92;
   const show = () => render(false, false, 0.4);
+  if (test === "exit") {
+    board(t, items);
+    const client = customers.find((c) => c.id === 58)!;
+    client.progress = 7;
+    client.model.root.position.z = 7;
+    person.set(0.1, 0, 1.8);
+    toggleBarrier(t);
+    person.set(0.1, 0, 19.8);
+    toggleBarrier(t);
+    if (secured(58)) return false;
+    advance(1200);
+    toggleBarrier(t);
+    return secured(58);
+  }
+  if (test === "walk") {
+    board(t, items);
+    if (!floorState.walking) return false;
+    advance(245, "KeyW");
+    const first = toggleBarrier(t);
+    advance(373, "KeyS");
+    const second = toggleBarrier(t);
+    show();
+    if (!secured(58))
+      throw Error(first + " " + second + " " + JSON.stringify(person));
+    advance(135, "KeyW");
+    board(t, items);
+    return !floorState.walking;
+  }
+  if (test === "parking" || test === "warehouse") {
+    const g = gates[test === "parking" ? 1 : 0];
+    const dir = Math.sign(g.z);
+    Object.assign(t, { x: g.x, z: 24 * dir, a: dir === 1 ? Math.PI : 0 });
+    advance(245, "KeyW");
+    advance(70, "Space");
+    show();
+    return t.z * dir > 32;
+  }
+  if (
+    [
+      "smoking",
+      "wood",
+      "shop",
+      "cart",
+      "facade",
+      "checkout",
+      "guardrail",
+    ].includes(test)
+  ) {
+    const [x, z, a] = (
+      {
+        smoking: [6, 36, 0],
+        wood: [-6, -24, 0],
+        shop: [-30, 3, 0],
+        cart: [-10, 39, 0],
+        facade: [-14, 50, Math.PI],
+        checkout: [-2, 25, Math.PI],
+        guardrail: [1.4, 13, 0],
+      } as Record<string, number[]>
+    )[test];
+    Object.assign(t, { x, z, a });
+    advance(3);
+    if (test === "facade") view.mode = 2;
+    show();
+    view.mode = 0;
+    return true;
+  }
+  if (test === "safe") {
+    const rack = racks.find((r) => r.id === 58 && r.side === 1)!;
+    Object.assign(t, { x: rack.x, z: 25.8, v: 5.2 });
+    advance(180, "KeyW");
+    show();
+    return !fallen.size && t.hit > 0;
+  }
   if (test === "pivot") {
     Object.assign(t, { x: 1.5, z: 24.1, d: Math.PI / 2 });
     keys.add("KeyW");
-    for (let i = 0; i < 650 && t.a < Math.PI * 2; i++) step(1 / 120);
+    for (let i = 0; i < 1150 && t.a < Math.PI * 2; i++) step(1 / 120);
     keys.clear();
     const cx = t.x - 1.62 * Math.sin(t.a),
       cz = t.z + 1.62 * Math.cos(t.a);
@@ -28,7 +104,8 @@ export function run(test: string) {
     );
   }
   if (test === "road") {
-    Object.assign(t, { x: -12.85, z: -21, a: Math.PI });
+    floorState.night = true;
+    Object.assign(t, { x: -17.5, z: -21, a: Math.PI });
     advance(305, "KeyW");
     const peak = t.v * 3.6;
     advance(50);
@@ -36,8 +113,9 @@ export function run(test: string) {
     return peak >= 19.99 && t.v * 3.6 > 16 && t.v * 3.6 < peak;
   }
   if (test === "impact") {
+    t.real = true;
     const rack = racks.find((r) => r.id === 58 && r.side === 1)!;
-    Object.assign(t, { x: rack.x, z: 25.8 });
+    Object.assign(t, { x: rack.x, z: 25.8, v: 5.2 });
     advance(180, "KeyW");
     advance(140);
     show();
@@ -71,6 +149,7 @@ export function run(test: string) {
   show();
   if (t.v !== 0 || !t.warning || t.inspections !== 1) return false;
   advance(69, "ArrowDown");
+  advance(75);
   advance(3, "KeyW");
   return !t.warning && t.v > 0;
 }

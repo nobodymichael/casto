@@ -6,6 +6,8 @@ Polski symulator elektrycznego wózka przegubowego. Gra działa w przeglądarce 
 
 Wybierz poranną zmianę. Startujesz równolegle do regału 58 przy miejscu 04. W trybie ASSIST wykonaj następujące czynności.
 
+Zatrzymaj wózek z widłami poniżej 42 cm. Wysiądź klawiszem F. Idź W do wejścia od strony głównego ciągu i zamknij je klawiszem G. Idź S do przeciwnego końca i ponownie użyj G. Poczekaj, aż klienci opuszczą alejkę. Wróć do kabiny i naciśnij F. Na telefonie użyj przycisków Wysiądź i Barierka. Po pracy otwórz oba przejścia.
+
 1. Przytrzymaj D do 90° i puść. Podnieś widły do 5,04 m. Przy końcu przytrzymaj lewy Shift, aby zwolnić hydraulikę.
 2. Przytrzymaj Shift i wjedź powoli klawiszem W. Hamuj spacją. Po komunikacie o wsunięciu wideł zatrzymaj wózek i unieś do około 5,20 m.
 3. Wycofaj się Shift + S, aż ładunek minie belkę i przegub wróci do około 90°. Zatrzymaj wózek. Przy zbyt dalekim wycofaniu skoryguj tor.
@@ -59,14 +61,16 @@ GitHub Pages publikuje katalog główny gałęzi main. Przed wysłaniem zmian ur
 
 Jednostka świata odpowiada metrowi. src/map.ts określa alejki, strefy i adresy. src/products.ts zawiera asortyment, masy, kolory oraz szerokości. src/art.ts odpowiada za proceduralne regały i ładunki, src/truck.ts za pojazd, src/sim.ts za ruch i kontakty, src/view.ts za kamery, a src/main.ts za przebieg gry i HUD.
 
-Układ odtworzono na podstawie fragmentu PRZED i zdjęć. W górnej części mapy znajdują się alejki 49–57, a w dolnej 52–60. Szerokości przejazdów pochodzą z planu. Długości przęseł, szerokość głównego ciągu, pozycje stref pomocniczych oraz adresy paletowe są oszacowane. Regały przy prawej ścianie są podzielone na dwie sekcje. Parametry znajdują się w src/map.ts. Każda alejka ma osobną numerację obu stron. W pierwszej kolejności numerowane są przęsła po prawej stronie mapy od głównego ciągu w kierunku końca alejki. Widok ISO oraz sterowanie dotykowe opracowano na podstawie później dostarczonego zrzutu gry. Wózek jest autorską interpretacją [elektrycznej serii Aisle Master](https://aisle-master.com/products/ac-electric-aisle-master/). Model wykorzystuje napęd wzdłuż osi przedniej sekcji i obrót nadwozia wyznaczony przez rozstaw osi. Rozstaw, geometria, punkt obrotu i parametry hydrauliki są przybliżone. To gra rekreacyjna, nie materiał szkoleniowy.
+Układ odtworzono na podstawie fragmentu PRZED i zdjęć. W górnej części mapy znajdują się alejki 49–57, a w dolnej 52–60. Przejazdy poszerzono względem planu dla łatwiejszego manewrowania. Długości przęseł, szerokość głównego ciągu, pozycje stref pomocniczych oraz adresy paletowe są oszacowane. Regały przy prawej ścianie są podzielone na dwie sekcje. Parametry znajdują się w src/map.ts. Każda alejka ma osobną numerację obu stron. W pierwszej kolejności numerowane są przęsła po prawej stronie mapy od głównego ciągu w kierunku końca alejki. Widok ISO oraz sterowanie dotykowe opracowano na podstawie później dostarczonego zrzutu gry. Wózek jest autorską interpretacją [elektrycznej serii Aisle Master](https://aisle-master.com/products/ac-electric-aisle-master/). Model wykorzystuje napęd wzdłuż osi przedniej sekcji i obrót nadwozia wyznaczony przez rozstaw osi. Rozstaw, geometria, punkt obrotu i parametry hydrauliki są przybliżone. To gra rekreacyjna, nie materiał szkoleniowy.
 
-Kolizje są uproszczone. Ładunki mają prostokątne obrysy, a przy upuszczeniu spadają z przyspieszeniem 9,81 m/s². Zasłaniające regały znikają w całości. Zdarzenia radiowęzła są tekstowe z sygnałem. Sprzętowe wyniki FPS na telefonach wymagają pomiaru na urządzeniach.
+Kolizje są uproszczone. Ładunki mają prostokątne obrysy, a przy upuszczeniu spadają z przyspieszeniem 9,81 m/s². Kamera wycina fragment regału zasłaniający operatora. Zdarzenia radiowęzła są tekstowe z sygnałem. Sprzętowe wyniki FPS na telefonach wymagają pomiaru na urządzeniach.
 
 ## Zdarzenia w hali
 
-Q i E przechylają maszt wraz z podjętą paletą do 6°. Przed wsunięciem wideł wyrównaj maszt. Masa wydłuża hamowanie. Mocne uderzenie może przewrócić sekcję regału z zapasem i kosztuje 100 punktów. Symulacja obraca i odkształca całą sekcję, bez osobnej fizyki każdego worka. W terminalu można wezwać ekipę naprawczą.
+Q i E przechylają maszt wraz z podjętą paletą do 6°. Przed wsunięciem wideł wyrównaj maszt. Masa wydłuża hamowanie. Tylko w trybie REALISTIC mocne uderzenie może przewrócić sekcję regału z zapasem i kosztuje 100 punktów. Symulacja obraca i odkształca całą sekcję, bez osobnej fizyki każdego worka. W terminalu można wezwać ekipę naprawczą.
 
-Szymon w szelkach stoi przy dostawach. Inspektor BHP patroluje główny ciąg oraz alejki 55 i 58. Przy przejeździe z ładunkiem powyżej 1,5 m w promieniu 3,6 m od inspektora tracisz 50 punktów. Opuść paletę poniżej 1,3 m, żeby odblokować jazdę.
+Szymon w szelkach stoi przy dostawach. Inspektor BHP patroluje główny ciąg oraz alejki 55 i 58. W promieniu 5,5 m może zatrzymać wózek i odjąć 50 punktów za szybką jazdę, przewożenie palety powyżej 1,5 m lub podnoszenie wideł ponad 2 m w niezabezpieczonej alejce. Opuść widły poniżej 1,3 m, żeby wznowić jazdę po kontroli.
+
+Przed alejką 58 znajduje się kasa budowlana i automatyczna brama na parking. Kamil stoi przy palarni. Po drugiej stronie hali za alejką 55 znajdziesz siwego Marcina w stolarni i bramę na zaplecze. Pozostałe działy sklepu znajdują się na zachód od alejek budowlanych. Rozmieszczenie obiektów poza działem budowlanym jest orientacyjne.
 
 Test scenariuszy fizycznych uruchom poleceniem node physics-test.mjs. Test tworzy własną scenę w Chromium i sprawdza nachylenie, upadek, kontrolę BHP oraz przewrócenie regału.

@@ -96,21 +96,27 @@ export function sign(
 const hall = group(scene),
   yellow = 0xffbf09,
   dark = 0x323944;
-const floor = box(hall, 0x969899, -2, -0.11, 0, 32, 0.2, 60);
+const floor = box(hall, 0x969899, -18, -0.11, -8, 60, 0.2, 76);
 scene.add(floor);
 concrete(floor);
-for (let i = -16; i <= 16; i += 4) {
-  box(hall, 0x888684, -2, -0.009, i, 32, 0.002, 0.013);
+for (let i = -44; i <= 28; i += 4) {
+  box(hall, 0x888684, -18, -0.009, i, 60, 0.002, 0.013);
   box(hall, 0x888684, i, -0.009, 0, 0.013, 0.002, 60);
 }
 export const walls = [group(scene), group(scene)];
 for (let s of [-1, 1]) {
   const wall = walls[s > 0 ? 1 : 0];
-  box(wall, 0xd0d5d8, -2, 4.7, s * 30, 32, 9.4, 0.15);
-  box(hall, 0xc3c8cd, -2 + s * 16, 4.7, 0, 0.15, 9.4, 60);
-  box(wall, 0x0064b7, -2, 5, s * 29.9, 32, 1.3, 0.1);
-  box(hall, yellow, -2, 0, s * (crossHalf - 0.08), 32, 0.01, 0.095);
-  for (let x = -17; x < 14; x += 1.2)
+  const opening = s > 0 ? 1.055 : 0.69;
+  for (const [a, b] of [
+    [-48, opening - 3],
+    [opening + 3, 10.6],
+  ]) {
+    box(wall, 0xc3cbd2, (a + b) / 2, 4.7, s * 30, b - a, 9.4, 0.15);
+    box(wall, 0x0052ab, (a + b) / 2, 4.7, s * 30, b - a, 1.22, 0.19);
+  }
+  box(wall, 0xb7c5d1, opening, 7.27, s * 30, 6, 4.56, 0.15);
+  box(hall, yellow, -18, 0, s * (crossHalf - 0.08), 56, 0.01, 0.095);
+  for (let x = -47; x < 10; x += 1.2)
     box(hall, 0xfffaf0, x, 0, s * (crossHalf - 0.23), 0.65, 0.01, 0.05);
 }
 export const roof = group(scene);
@@ -127,6 +133,8 @@ for (let [n, x] of zones) {
 export const eastWall = group(scene);
 box(eastWall, 0xc3c8cd, wallX + 1.23, 4.7, 0, 0.2, 9.4, 60);
 box(eastWall, 0x0758aa, wallX + 1.11, 4.7, 0, 0.04, 1.1, 60);
+box(hall, 0x99a6b0, -48, 3, -8, 0.2, 6, 76);
+box(hall, 0x99a6b0, -18, 3, -46, 60, 6, 0.2);
 batch(hall);
 export const shelves = racks.map((r) => {
   let g = group(scene, r.x, 0, r.z),

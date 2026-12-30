@@ -1,3 +1,7 @@
+import { staff } from "./people";
+import { customers, floorState, person } from "./floor";
+import { gates, storeParts } from "./store";
+import { driver } from "./truck";
 import { fallen, poseStock } from "./impact";
 import * as T from "three";
 import {
@@ -42,6 +46,43 @@ let oldLoad = t.load,
 const iso = new T.OrthographicCamera(-1, 1, 1, -1, 0.05, 60);
 const target = new T.Vector3(),
   eye = new T.Vector3();
+// Keep the full row. Cut a feathered window through foreground stock only.
+const focus = { value: new T.Vector3() },
+  facing = { value: new T.Vector3() },
+  radius = { value: 0 };
+const cutaway = new T.MeshPhongMaterial({
+  shininess: 16,
+  specular: 0x161b23,
+  flatShading: true,
+});
+cutaway.onBeforeCompile = (shader) => {
+  Object.assign(shader.uniforms, { focus, facing, radius });
+  shader.vertexShader =
+    "varying vec3 worldPos;\n" +
+    shader.vertexShader.replace(
+      "#include <project_vertex>",
+      `worldPos=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+ #include <project_vertex>`,
+    );
+  shader.fragmentShader =
+    "varying vec3 worldPos; uniform vec3 focus;uniform vec3 facing; uniform float radius;\n" +
+    shader.fragmentShader.replace(
+      "#include <clipping_planes_fragment>",
+      `#include <clipping_planes_fragment>
+ vec3 gap=worldPos-focus;
+ float along=dot(gap,facing);
+ float dist=length(gap-facing*along);
+ if(radius>0. && along>0.45 && dist<radius && worldPos.y>.22){
+ float a=smoothstep(radius*.72,radius,dist);
+ if(a<fract(dot(floor(gl_FragCoord.xy),vec2(.75487766,.56984029)))+.001)discard;
+ }`,
+    );
+};
+function markRow(g: T.Group) {
+  for (const child of g.children)
+    if (child instanceof T.InstancedMesh) child.material = cutaway;
+}
+shelves.forEach(markRow);
 export function render(menu: boolean, night: boolean, dt: number) {
   const { mode, orbit, zoom } = view,
     a = t.a + orbit,
@@ -75,7 +116,12 @@ export function render(menu: boolean, night: boolean, dt: number) {
     innerWidth,
     innerHeight,
   );
-  if (menu) {
+  if (floorState.walking && !menu) {
+    target.set(person.x, 1, person.z);
+    eye
+      .set(-Math.sin(orbit) * 6 * zoom, 6 * zoom, Math.cos(orbit) * 6 * zoom)
+      .add(target);
+  } else if (menu) {
     target.set(0, 1.07, 0.27);
     eye.set(4.75, 2.65, 3.48);
     if (ratio < 1.3) eye.multiplyScalar(1.45);
@@ -107,7 +153,11 @@ export function render(menu: boolean, night: boolean, dt: number) {
   cam.copy(eye).sub(target).add(aim);
   walls.forEach(
     (wall, i) =>
-      (wall.visible = mode > 1 || menu || (cam.z - aim.z) * (i ? 1 : -1) < 0),
+      (wall.visible =
+        mode > 1 ||
+        menu ||
+        (cam.z - aim.z) * ((i ? 30 : -30) - aim.z) <= 0 ||
+        Math.abs(aim.z - (i ? 30 : -30)) > 12),
   );
   roof.visible = menu || mode >= 2;
 
@@ -120,37 +170,38 @@ export function render(menu: boolean, night: boolean, dt: number) {
   inner.scale.y = 1 + t.h * 0.1;
   const overheadView = !menu && mode === 0;
   eastWall.visible = menu || mode >= 2 || cam.x < aim.x;
+  focus.value.copy(aim);
+  facing.value.subVectors(cam, aim).normalize();
+  radius.value =
+    menu || mode > 1
+      ? 0
+      : floorState.walking
+        ? 1.52
+        : 2.85 + Math.min(1.65, t.h * 0.34);
+  for (const { g, x, z, r } of storeParts)
+    g.visible = Math.hypot(x - aim.x, z - aim.z) < r + (mode > 0 ? 34 : 14);
+  for (const gate of gates)
+    gate.frame.visible =
+      mode > 1 ||
+      Math.abs(aim.z - gate.z) > 2.8 ||
+      Math.abs(aim.x - gate.x) > 3;
+  const outdoors = aim.z > 30;
+  sky.intensity = night ? 0.46 : outdoors ? 2.36 : 1.85;
+  sun.intensity = night ? 0.33 : outdoors ? 2.48 : 2.18;
+  (scene.fog as T.FogExp2).density = outdoors ? 0.013 : 0.024;
+  (scene.background as T.Color).set(night ? 0x192842 : 0xbad6ec);
   racks.forEach((r, i) => {
     const sign = shelves[i].getObjectByName("overhead");
-    if (sign) sign.visible = menu || mode !== 0;
-    let hide =
-      overheadView &&
-      Math.abs(cam.x - aim.x) > 1 &&
-      (cam.x - aim.x) * (r.x - aim.x) > 0 &&
-      Math.abs(r.z - aim.z) < r.half + r.cap;
-    for (let j = 0; mode < 2 && j < 20; j++) {
-      let x = cam.x + ((aim.x - cam.x) * j) / 20,
-        z = cam.z + ((aim.z - cam.z) * j) / 20;
-      if (
-        Math.abs(x - r.x) < 0.95 &&
-        Math.abs(z - r.z + (r.dir * r.cap) / 2) < r.half + r.cap / 2 + 0.25
-      ) {
-        hide = true;
-        break;
-      }
-    }
+    if (sign) sign.visible = mode > 1 || menu;
+    const distance = Math.hypot(
+      r.x - aim.x,
+      Math.max(0, Math.abs(r.z - aim.z) - r.half - r.cap),
+    );
     shelves[i].visible =
       fallen.has(r) ||
-      (!hide &&
-        (view.quality === "HIGH" ||
-          Math.hypot(r.x - aim.x, r.z - aim.z) <
-            (overheadView
-              ? Math.hypot(r.half, 7 * zoom)
-              : res < 0.85
-                ? 14
-                : 22)));
+      distance < (mode === 0 && !menu ? Math.max(13, zoom * 13) : 27);
+    footprints[i].visible = !menu && distance < 14;
   });
-  footprints.forEach((m, i) => (m.visible = !menu && !shelves[i].visible));
   if (
     t.load !== oldLoad ||
     items.length !== count ||
@@ -174,12 +225,16 @@ export function render(menu: boolean, night: boolean, dt: number) {
       if (!p.g.visible) groups[i].push(p.g);
     }
     stock = groups.map(mergeStock);
+    stock.forEach(markRow);
     scene.add(...stock);
   }
   stock.forEach((g, i) => {
     poseStock(i, g);
     g.visible = shelves[i].visible;
   });
+  for (const p of staff) p.root.visible = !menu;
+  if (menu) for (const c of customers) c.model.root.visible = false;
+  driver.visible = !floorState.walking && (mode !== 2 || menu);
   body.children.forEach((m) => {
     if (m instanceof T.Mesh && m.position.z > 0.8 && m.position.y > 1.55)
       m.visible = menu || mode !== 2;
@@ -191,7 +246,7 @@ export function render(menu: boolean, night: boolean, dt: number) {
     iso.right = half * ratio;
     iso.top = half;
     iso.bottom = -half;
-    iso.position.copy(cam);
+    iso.position.copy(cam).addScaledVector(facing.value, 4);
     iso.lookAt(aim);
     iso.updateProjectionMatrix();
     renderer.render(scene, iso);

@@ -1,3 +1,5 @@
+import { onFloor, floorState, resetFloor, humanAt, aisleAt } from "./floor";
+import { boundary, secured } from "./store";
 import { drive, flex, rest, controls } from "./dynamics";
 import { cart, spill } from "./events";
 import { pallet, scene } from "./art";
@@ -5,7 +7,7 @@ import { startPose, wallX, slots, racks } from "./map";
 import { width, goods } from "./products";
 import { body, nose, fork, mast, inner, wheels } from "./truck";
 import { advanceFalls, fallen, topple } from "./impact";
-import { bhp, szymon, patrol, resetPatrol } from "./people";
+import { staff, bhp, szymon, patrol, resetPatrol } from "./people";
 import { Quaternion, Vector3 } from "three";
 export const keys = new Set<string>(),
   rad = Math.PI / 180,
@@ -83,6 +85,7 @@ export function reset() {
   falling.clear();
   fallen.clear();
   resetPatrol();
+  resetFloor();
   cart.visible = spill.visible = false;
   items.forEach((p) => {
     scene.remove(p.g);
@@ -252,7 +255,7 @@ function rackOf(q: Load) {
 function blocked() {
   let a = t.a + t.d,
     p = t.load;
-  for (const person of [bhp, szymon]) {
+  for (const person of staff) {
     const pos = person.root.position;
     if (p && hypot(p.x - pos.x, p.z - pos.z) < 0.55 + p.w * 0.5) return true;
     if (t.h < 1.9)
@@ -263,13 +266,12 @@ function blocked() {
   for (let side of [-0.32, 0.32]) {
     const x = t.x + sin(a) * 1.76 + cos(a) * (side + t.shift),
       z = t.z - cos(a) * 1.76 + sin(a) * (side + t.shift);
-    if (x < -17.9 || x > wallX + 1.1 || abs(z) > 29.9) return true;
+    if (boundary(x, z, 0.1, t.h + 0.05)) return true;
   }
   if (p) {
     const dx = (abs(cos(p.a)) * p.w) / 2 + abs(sin(p.a)) * 0.49,
       dz = (abs(sin(p.a)) * p.w) / 2 + abs(cos(p.a)) * 0.49;
-    if (p.x - dx < -17.9 || p.x + dx > wallX + 1.1 || abs(p.z) + dz > 29.9)
-      return true;
+    if (boundary(p.x, p.z, Math.max(dx, dz), p.y + p.h)) return true;
   }
   for (let i of [-1.46, -0.74, 0, 0.32, 0.54]) {
     let u = i < 0 ? t.a : a,
@@ -277,8 +279,9 @@ function blocked() {
       z = t.z - cos(u) * i,
       r = i === 0.54 ? 0.1 : i === 0.32 ? 0.28 : 0.54;
     if (cart.visible && hypot(x + 1, z) < r + 0.47) return true;
-    if (x < -17.9 + r || x > wallX + 1.1 - r || abs(z) > 29.9 - r) return true;
-    for (const person of [bhp, szymon]) {
+    if (boundary(x, z, r, Math.max(2.65, t.h + 1)) || humanAt(x, z, r))
+      return true;
+    for (const person of staff) {
       const pos = person.root.position;
       if (hypot(pos.x - x, pos.z - z) < r + 0.37) return true;
     }
@@ -377,15 +380,45 @@ export function step(dt: number) {
   if (dt <= 0) return;
   gravity(dt);
   advanceFalls(dt);
-  patrol(dt, t.x, t.z);
+  onFloor(t, dt, keys, items);
+  const aisle = aisleAt(t.x, t.z);
+  const closed = aisle && secured(aisle.id);
+  if (!t.warning) patrol(dt, t.x, t.z);
+  if (floorState.walking) return;
+
   t.crash = Math.max(0, t.crash - dt);
   const guard = bhp.root.position;
   const distance = hypot(t.x - guard.x, t.z - guard.z);
-  if (t.load && t.h > 1.5 && abs(t.v) > 0.08 && distance < 3.6 && !t.warning) {
+  const high = !!t.load && t.h > 1.5 && abs(t.v) > 0.08;
+  const working = aisle && !closed && t.h > 2 && keys.has("ArrowUp");
+  const unsafe = high || working || abs(t.v) > 3.5;
+  floorState.watch = unsafe && distance < 7 && !closed ? 1 : 0;
+  if (floorState.watch || t.warning) {
+    bhp.root.rotation.y = Math.atan2(t.x - guard.x, t.z - guard.z);
+    bhp.arms[0].rotation.x = -1.52;
+  }
+  if (
+    !closed &&
+    unsafe &&
+    distance < 5.5 &&
+    !t.warning &&
+    !floorState.cooldown
+  ) {
+    floorState.violation = high
+      ? "Opuść paletę poniżej 1,3 m"
+      : working
+        ? "Opuść widły i zamknij alejkę"
+        : "Zwolnij przy pieszych";
+    floorState.cooldown = 6;
+
     t.inspections++;
     t.warning = 1;
   }
-  if (distance > 5 || !t.load || t.h < 1.3) t.warning = 0;
+  if (
+    t.warning &&
+    (closed || distance > 7 || (t.h < 1.3 && floorState.cooldown < 4))
+  )
+    t.warning = 0;
   const old = { ...t },
     mass = (t.load?.kg || 0) / 1200,
     gas = input("KeyW") - input("KeyS"),
@@ -402,6 +435,9 @@ export function step(dt: number) {
     grip,
   );
   if (t.warning) t.v = 0;
+  if (!t.real && !slow && abs(t.d) > 0.22 && abs(t.v) > 1.65)
+    t.v = Math.sign(t.v) * Math.max(1.65, abs(t.v) - dt * 4.5);
+
   const steer = input("KeyD") - input("KeyA");
   const wheel = clamp(controls.turn, -dt * 6, dt * 6);
   controls.turn -= wheel;
@@ -457,13 +493,17 @@ export function step(dt: number) {
   const collision = blocked();
   if (collision) {
     const energy = 0.5 * (1 + mass * 0.45) * t.v * t.v;
-    const down = typeof collision === "object" && topple(collision, energy);
+    const down =
+      t.real &&
+      typeof collision === "object" &&
+      energy > 8 &&
+      topple(collision, energy);
     if (t.load && !old.load) {
       Object.assign(t.load, prior);
       draw(t.load);
     }
     Object.assign(t, old, {
-      v: energy > 1 ? -t.v * 0.19 : 0,
+      v: t.real && energy > 1 ? -t.v * 0.19 : 0,
       hit: old.hit + 1,
     });
     t.thrust = 0;

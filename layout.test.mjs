@@ -6,7 +6,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   aisles.map((a) => Math.round((a.right - a.left) * 100)),
-  [220, 210, 260, 351, 261, 250, 230, 200, 320, 229],
+  [365, 365, 385, 476, 386, 375, 365, 365, 445, 365],
 );
 assert.equal(new Set(slots.map((s) => s.addr)).size, slots.length);
 for (const a of aisles) {

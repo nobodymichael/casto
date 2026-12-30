@@ -104,9 +104,10 @@ for (let s of [-1, 1]) {
   for (let x = -17; x < 14; x += 1.2)
     box(hall, 0xfffaf0, x, 0, s * (crossHalf - 0.23), 0.65, 0.01, 0.05);
 }
+export const roof = group(scene);
 for (let z = -28; z < 30; z += 4) {
-  box(hall, 0x717e89, -2, 8.5, z, 32, 0.32, 0.16);
-  box(hall, 0xffffff, -2, 8.3, z, 30, 0.09, 0.13);
+  box(roof, 0x717e89, -2, 8.5, z, 32, 0.32, 0.16);
+  box(roof, 0xffffff, -2, 8.3, z, 30, 0.09, 0.13);
 }
 for (let [n, x] of zones) {
   for (let s of [-1, 1])
@@ -308,3 +309,59 @@ export function mergeStock(groups: T.Group[]) {
   }
   return result;
 }
+
+// One floor decal per rack, including its end display. Keep the aisle edge visible.
+export const footprints = racks.map((r) => {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 2048;
+  const a = c.getContext("2d")!;
+  a.fillStyle = "#434a52";
+  a.fillRect(0, 0, 128, 2048);
+  a.strokeStyle = "#ffca34";
+  a.lineWidth = 7;
+  a.strokeRect(4, 4, 120, 2040);
+  const length = r.half * 2 + r.cap;
+  const end = Math.round((2048 * r.cap) / length);
+  a.save();
+  if (r.dir < 0) {
+    a.translate(128, 2048);
+    a.rotate(Math.PI);
+  }
+  a.fillStyle = "#ffca34";
+  for (let j = 12; j < end - 34; j += 42) {
+    a.beginPath();
+    a.moveTo(9, j);
+    a.lineTo(119, j + 22);
+    a.lineTo(119, j + 40);
+    a.lineTo(9, j + 18);
+    a.fill();
+  }
+  a.textAlign = "center";
+  a.textBaseline = "middle";
+  const pitch = (2048 - end) / r.bays;
+  for (let b = 0; b < r.bays; b++) {
+    const z = end + b * pitch;
+    a.fillStyle = "#ffe080";
+    a.fillRect(4, z, 120, 6);
+    a.fillStyle = "#fff";
+    a.font = "bold 66px Arial";
+    a.fillText(String(r.id), 64, z + pitch * 0.45);
+    a.font = "bold 35px Arial";
+    a.fillStyle = "#ffce46";
+    a.fillText(
+      String(b + 1 + (r.side === 1 ? 0 : r.bays)).padStart(2, "0"),
+      64,
+      z + pitch * 0.69,
+    );
+  }
+  a.restore();
+  const mesh = new T.Mesh(
+    new T.PlaneGeometry(r.depth, length),
+    new T.MeshBasicMaterial({ map: new T.CanvasTexture(c) }),
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(r.x, 0.011, r.z - (r.dir * r.cap) / 2);
+  scene.add(mesh);
+  return mesh;
+});

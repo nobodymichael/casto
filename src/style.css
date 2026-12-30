@@ -504,3 +504,15 @@ pre {
     max-height: 76vh;
   }
 }
+@media (orientation: landscape) and (min-width: 560px) {
+  #hint {
+    top: 66px;
+    bottom: auto;
+    left: auto;
+    right: max(14px, env(safe-area-inset-right));
+    transform: none;
+    max-width: 32vw;
+    white-space: normal;
+    padding: 8px;
+  }
+}

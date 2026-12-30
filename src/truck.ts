@@ -1,11 +1,11 @@
 import * as T from "three";
-import { scene, group, box, sign, shadow } from "./art";
+import { scene, group, box, sign, shadow, batch } from "./art";
 export const body = group(scene),
   nose = group(body),
   mast = group(nose, 0, 0, -0.52),
   fork = group(mast),
   inner = group(mast),
-  wheels: T.Mesh[] = [],
+  wheels: T.Group[] = [],
   lamp = new T.SpotLight(0xfff3c7, 65, 13, 0.65, 0.6);
 shadow(body, 0, 0.91, 2.5, 3.7);
 shadow(nose, 0, -0.32, 1.9, 1.7);
@@ -37,13 +37,39 @@ for (let s of [-1, 1]) {
   box(body, 0xfffee8, s * 0.42, 2.12, 0.21, 0.17, 0.1, 0.07);
   for (let p of [body, nose]) {
     let z = p === body ? 1.57 : -0.22;
-    let tire = box(p, b, s * 0.48, 0.23, z, 0.46, 0.194, 0.46, true);
-    tire.rotation.z = Math.PI / 2;
-    wheels.push(tire);
-    box(p, steel, s * 0.58, 0.23, z, 0.25, 0.02, 0.25, true).rotation.z =
+    const hub = group(p, s * 0.48, 0.23, z);
+    wheels.push(hub);
+    box(hub, b, 0, 0, 0, 0.46, 0.194, 0.46, true).rotation.z = Math.PI / 2;
+    box(hub, steel, s * 0.1, 0, 0, 0.28, 0.025, 0.28, true).rotation.z =
       Math.PI / 2;
-    box(p, k, s * 0.595, 0.23, z, 0.13, 0.02, 0.13, true).rotation.z =
+    box(hub, k, s * 0.12, 0, 0, 0.105, 0.02, 0.105, true).rotation.z =
       Math.PI / 2;
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      box(
+        hub,
+        0x30333a,
+        0,
+        0.227 * Math.cos(a),
+        0.227 * Math.sin(a),
+        0.19,
+        0.014,
+        0.046,
+      ).rotation.x = a;
+      if (i % 2 === 0)
+        box(
+          hub,
+          b,
+          s * 0.115,
+          0.09 * Math.cos(a),
+          0.09 * Math.sin(a),
+          0.015,
+          0.035,
+          0.035,
+        ).rotation.x = a;
+    }
+    box(hub, y, s * 0.105, 0.177, 0, 0.02, 0.09, 0.047);
+    batch(hub);
   }
   box(mast, k, s * 0.42, 1.34, 0, 0.11, 2.65, 0.14);
   box(inner, k, s * 0.33, 1.32, 0, 0.085, 2.54, 0.12);

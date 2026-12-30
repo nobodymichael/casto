@@ -27,6 +27,8 @@ W trybie REALISTIC utrzymujesz kierunek wideł ręczną korektą kąta przegubu.
 | R przez 1,3 s | Powrót do pozycji początkowej |
 | F3 | FPS, liczba wywołań rysowania i rozdzielczość |
 
+Aby spalić gumę, przytrzymaj W i spację albo jednocześnie gaz i hamulec na ekranie. Po puszczeniu hamulca wózek rusza. Żółte obrysy na posadzce oznaczają zajęte miejsce po ukrytym regale. Duża liczba to alejka, mała to numer przęsła.
+
 Ekran dotykowy obsługuje kilka przycisków naraz. Przesuń palec na kierownicy w lewo lub prawo. ▲ i ▼ sterują jazdą, ■ hamuje, ± zwalnia podnoszenie. Rozsuń dwa palce na scenie, aby przybliżyć widok.
 
 ## Uruchomienie

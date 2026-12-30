@@ -57,6 +57,7 @@ export const t = {
   a: 0,
   d: 0,
   v: 0,
+  slip: 0,
   h: 0.09,
   shift: 0,
   tilt: 0,
@@ -84,6 +85,7 @@ export function reset() {
     a: 0,
     d: 0,
     v: 0,
+    slip: 0,
     h: 0.09,
     shift: 0,
     tilt: 0,
@@ -364,12 +366,18 @@ export function step(dt: number) {
     return;
   }
   t.distance += abs(travel);
-  wheels.forEach(
-    (w, i) => (w.rotation.x += (travel * (i % 2 ? 1 : cos(t.d))) / 0.23),
-  );
+  const burning = input("Space") && gas && t.battery > 0 && abs(t.v) < 0.35;
+  const spin = burning ? (gas * 6) / (1 + mass) : 0;
+  t.slip += (spin - t.slip) * (1 - Math.exp(-dt * (burning ? 5 : 9)));
+  wheels.forEach((wheel, i) => {
+    const front = i % 2 === 1;
+    const yaw = turn + (front ? t.d - old.d : 0);
+    const distance = front ? travel + t.slip * dt : travel * cos(t.d);
+    wheel.rotation.x -= (distance - wheel.position.x * yaw) / 0.23;
+  });
   t.battery = clamp(
     t.battery -
-      dt * (abs(t.v) * 0.018 + abs(lift) * 0.025) +
+      dt * (abs(t.slip) * 0.08 + abs(t.v) * 0.018 + abs(lift) * 0.025) +
       (hypot(t.x - 4, t.z - 27) < 1.7 ? dt * 9 : 0),
     0,
     100,

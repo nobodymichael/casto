@@ -33,9 +33,48 @@ export function tone(f: number, d = 0.12) {
   o.start();
   o.stop(ctx.currentTime + d);
 }
-export function engine(speed: number, lifting: boolean, level: number) {
+function voice(type: OscillatorType) {
+  const osc = ctx.createOscillator(),
+    gain = ctx.createGain();
+  gain.gain.value = 0;
+  osc.type = type;
+  osc.connect(gain).connect(master);
+  osc.start();
+  return (hz: number, amp: number) => {
+    osc.frequency.setTargetAtTime(hz, ctx.currentTime, 0.065);
+    gain.gain.setTargetAtTime(amp, ctx.currentTime, 0.045);
+  };
+}
+let voices: ReturnType<typeof voice>[] | undefined;
+export function engine(
+  speed: number,
+  lifting: boolean,
+  level: number,
+  slip: number,
+  throttle: boolean,
+) {
   if (!ctx) return;
-  master.gain.value = level;
-  volume.gain.value = lifting ? 0.06 : Math.abs(speed) * 0.025;
-  motor.frequency.value = lifting ? 410 : 90 + Math.abs(speed) * 90;
+  voices ??= [
+    voice("triangle"),
+    voice("sine"),
+    voice("triangle"),
+    voice("sine"),
+  ];
+  const [drive, inverter, pump, rubber] = voices;
+  master.gain.setTargetAtTime(level, ctx.currentTime, 0.03);
+  const rpm = Math.abs(speed + slip),
+    load = throttle ? 1 : 0.48,
+    moving = Math.min(1, rpm * 2);
+  volume.gain.setTargetAtTime(moving * 0.16, ctx.currentTime, 0.045);
+  motor.frequency.setTargetAtTime(65 + rpm * 35, ctx.currentTime, 0.07);
+  drive(145 + rpm * 117, moving * 0.15 * load);
+  inverter(
+    380 + rpm * 208 + 12 * Math.sin(ctx.currentTime * 18),
+    moving * 0.09 * load,
+  );
+  pump(440 + 9 * Math.sin(ctx.currentTime * 25), lifting ? 0.11 : 0);
+  rubber(
+    1020 + rpm * 72 + 55 * Math.sin(ctx.currentTime * 32),
+    Math.min(1, Math.abs(slip) / 4) * 0.085,
+  );
 }

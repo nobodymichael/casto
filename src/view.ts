@@ -1,5 +1,14 @@
 import * as T from "three";
-import { eastWall, scene, shelves, sky, sun, mergeStock } from "./art";
+import {
+  footprints,
+  roof,
+  eastWall,
+  scene,
+  shelves,
+  sky,
+  sun,
+  mergeStock,
+} from "./art";
 import { racks } from "./map";
 import { t, items, clamp } from "./sim";
 import { beacon, lamp, fork, inner, body } from "./truck";
@@ -18,6 +27,7 @@ export const renderer = new T.WebGLRenderer({
     fps: 60,
   };
 document.body.prepend(renderer.domElement);
+let lastMode = -2;
 let scale = 1,
   last = "",
   aim = new T.Vector3(),
@@ -69,8 +79,8 @@ export function render(menu: boolean, night: boolean, dt: number) {
     if (ratio < 1.3) eye.multiplyScalar(1.45);
   } else if (mode < 2) {
     let d = mode ? 5 * zoom : 8,
-      azimuth = mode ? a : f - 0.79,
-      h = mode ? 0.31 : view.pitch;
+      azimuth = mode ? a : a + 0.79,
+      h = mode ? clamp(view.pitch - 0.29, 0.1, 1.15) : view.pitch;
     target.set(t.x, 0.98 + t.h * 0.58, t.z);
     eye
       .set(
@@ -86,10 +96,15 @@ export function render(menu: boolean, night: boolean, dt: number) {
     else fork.localToWorld(eye.set(0, 0.15, -0.17));
     target.set(Math.sin(f), view.pitch - 0.65, -Math.cos(f)).add(eye);
   }
-  let k =
-    menu || mode > 1 || cam.distanceTo(eye) > 10 ? 1 : 1 - Math.exp(-dt * 12);
-  cam.lerp(eye, k);
-  aim.lerp(target, k);
+  const current = menu ? -1 : mode;
+  const snap =
+    current !== lastMode || menu || mode > 1 || aim.distanceTo(target) > 5;
+  lastMode = current;
+  // Smooth the tracking point only. Interpolating camera positions cuts through the cab.
+  aim.lerp(target, snap ? 1 : 1 - Math.exp(-dt * 12));
+  cam.copy(eye).sub(target).add(aim);
+  roof.visible = menu || mode >= 2;
+
   camera.position.copy(cam);
   camera.lookAt(aim);
   sky.intensity = night ? 0.33 : 1.95;
@@ -98,7 +113,7 @@ export function render(menu: boolean, night: boolean, dt: number) {
   beacon.visible = !view.flash || performance.now() % 800 < 560;
   inner.scale.y = 1 + t.h * 0.1;
   const overheadView = !menu && mode === 0;
-  eastWall.visible = !overheadView || cam.x < aim.x;
+  eastWall.visible = menu || mode >= 2 || cam.x < aim.x;
   racks.forEach((r, i) => {
     const sign = shelves[i].getObjectByName("overhead");
     if (sign) sign.visible = menu || mode !== 0;
@@ -107,7 +122,7 @@ export function render(menu: boolean, night: boolean, dt: number) {
       Math.abs(cam.x - aim.x) > 1 &&
       (cam.x - aim.x) * (r.x - aim.x) > 0 &&
       Math.abs(r.z - aim.z) < r.half + r.cap;
-    for (let j = 0; j < 20; j++) {
+    for (let j = 0; mode < 2 && j < 20; j++) {
       let x = cam.x + ((aim.x - cam.x) * j) / 20,
         z = cam.z + ((aim.z - cam.z) * j) / 20;
       if (
@@ -124,6 +139,7 @@ export function render(menu: boolean, night: boolean, dt: number) {
         Math.hypot(r.x - aim.x, r.z - aim.z) <
           (overheadView ? Math.hypot(r.half, 7 * zoom) : res < 0.85 ? 14 : 22));
   });
+  footprints.forEach((m, i) => (m.visible = !menu && !shelves[i].visible));
   if (
     t.load !== oldLoad ||
     items.length !== count ||

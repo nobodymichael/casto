@@ -1,3 +1,4 @@
+import { rubber } from "./rubber";
 import { cart, spill } from "./events";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -349,7 +350,7 @@ function terminal() {
     "Terminal • " + score + " pkt",
     "<p>" +
       task +
-      "</p><p>W/S jazda • A/D skręt • X prostowanie • Spacja hamulec<br>↑ ↓ wysokość • ← → przesuw • Q/E pochylenie • Shift precyzja<br>C kamera • H klakson • L światła • B kogut • M mapa • R przytrzymaj, aby wrócić</p><p>Ćwiczenie 58-04-3 — skręć D do 90°, podnieś widły do 5,04 m. Podjedź powoli, aż zobaczysz „Podnieś”. Unieś o 15 cm, wycofaj i opuść na poziom 0.</p><p>Rekord " +
+      "</p><p>W/S jazda • A/D skręt • X prostowanie • Spacja hamulec • W + Spacja lub gaz + hamulec — palenie gumy<br>↑ ↓ wysokość • ← → przesuw • Q/E pochylenie • Shift precyzja<br>C kamera • H klakson • L światła • B kogut • M mapa • R przytrzymaj, aby wrócić</p><p>Ćwiczenie 58-04-3 — skręć D do 90°, podnieś widły do 5,04 m. Podjedź powoli, aż zobaczysz „Podnieś”. Unieś o 15 cm, wycofaj i opuść na poziom 0.</p><p>Rekord " +
       pref.best +
       " pkt • " +
       (pref.total ? "★ Pierwsze wydanie" : "☆ Pierwsze wydanie") +
@@ -547,6 +548,7 @@ function loop(now: number) {
         d: 0,
         h: 0.09,
         v: 0,
+        slip: 0,
         tilt: 0,
         shift: 0,
         battery: 100,
@@ -581,15 +583,19 @@ function loop(now: number) {
       get("task").textContent = task;
       get("cam").textContent = cams[view.mode];
       get("hint").textContent =
-        timeout > now
-          ? hint
-          : t.load
-            ? goods[t.load.i][0] + " • " + t.load.kg + " kg"
-            : t.ready
-              ? "Widły wsunięte • Podnieś ↑"
-              : t.hit !== h
-                ? "Przeszkoda"
-                : "";
+        Math.abs(t.slip) > 1
+          ? "Poślizg • " +
+            Math.round((Math.abs(t.slip) * 60) / (0.46 * Math.PI)) +
+            " obr./min"
+          : timeout > now
+            ? hint
+            : t.load
+              ? goods[t.load.i][0] + " • " + t.load.kg + " kg"
+              : t.ready
+                ? "Widły wsunięte • Podnieś ↑"
+                : t.hit !== h
+                  ? "Przeszkoda"
+                  : "";
       ui.querySelector(".metrics")!.innerHTML =
         "<b>" +
         clock() +
@@ -627,7 +633,10 @@ function loop(now: number) {
     paused ? 0 : t.v,
     !paused && (keys.has("ArrowUp") || keys.has("ArrowDown")),
     pref.sound,
+    paused ? 0 : t.slip,
+    !paused && (keys.has("KeyW") || keys.has("KeyS")),
   );
+  rubber(paused ? 0 : dt, !mode);
   render(!mode, mode === "Nocka", dt);
   requestAnimationFrame(loop);
 }

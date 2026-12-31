@@ -118,7 +118,7 @@ export function render(menu: boolean, night: boolean, dt: number) {
     renderer.setSize(innerWidth, innerHeight);
   }
   camera.aspect = ratio;
-  camera.fov = menu ? 39 : race.active ? 63 : 52;
+  camera.fov = menu ? 39 : race.active ? 69 : 52;
   camera.setViewOffset(
     innerWidth,
     innerHeight,
@@ -137,9 +137,9 @@ export function render(menu: boolean, night: boolean, dt: number) {
     eye.set(4.75, 2.65, 3.48);
     if (ratio < 1.3) eye.multiplyScalar(1.45);
   } else {
-    let d = (6.2 + t.h * 0.64) * zoom,
-      azimuth = a - (race.active ? t.sideSpeed * 0.065 : 0),
-      h = clamp(view.pitch - (race.active ? 0.29 : 0.08), 0.15, 1.15);
+    let d = (race.active ? 7.2 : 6.2 + t.h * 0.64) * zoom,
+      azimuth = a - (race.active ? race.angle * 0.69 : 0),
+      h = clamp(view.pitch - (race.active ? 0.2 : 0.08), 0.15, 1.15);
     target.set(t.x, 1.14 + t.h * 0.42, t.z);
     eye
       .set(

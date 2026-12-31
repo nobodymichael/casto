@@ -21,13 +21,21 @@ try {
     if (m.type() === "error") console.log(m.text().slice(-300));
   });
   await p.goto(process.argv[2] || "http://localhost:4173/casto/");
-  await p.getByText("Tor driftowy").tap();
+  await p.getByText("Plac driftowy").tap();
   await p.locator("#radar").waitFor();
   await p.waitForTimeout(900);
-  await p.screenshot({ path: "/tmp/tor.jpg" });
+  await p.screenshot({ path: "/tmp/plac.jpg" });
   console.log(await p.locator(".metrics").innerText());
   await p.keyboard.down("w");
-  await p.waitForTimeout(2500);
+  await p.keyboard.down("d");
+  await p.keyboard.down("Space");
+  await p
+    .locator(".metrics")
+    .filter({ hasText: /[67-8]\d°/ })
+    .waitFor({ timeout: 30000 });
+  await p.screenshot({ path: "/tmp/mega.jpg" });
+  await p.keyboard.up("Space");
+  await p.keyboard.up("d");
   await p.keyboard.up("w");
   console.log(await p.locator(".metrics").innerText());
   await p.keyboard.press("Escape");

@@ -1,4 +1,4 @@
-import { race, setRace, route, tickRace } from "./circuit";
+import { race, setRace } from "./circuit";
 import { board, person, customers, floorState, toggleBarrier } from "./floor";
 import { gates, secured } from "./store";
 import {
@@ -27,37 +27,35 @@ export function run(test: string) {
   keys.clear();
   view.zoom = 0.92;
   const show = () => render(false, false, 0.4);
-  if (test === "lap") {
-    setRace(true);
-    const car = { x: 240, z: 0, a: 0, v: 8, sideSpeed: 0 };
-    for (const i of [479, 480]) {
-      car.x = route[i].x;
-      car.z = route[i].z;
-      tickRace(car, 0.1);
-    }
-    if (race.lap) return false;
-    for (const p of route) {
-      car.x = p.x;
-      car.z = p.z;
-      tickRace(car, 0.1);
-    }
-    const ok = Number(race.lap) === 1 && race.next === 1 && race.best > 0;
-    setRace(false);
-    return ok;
-  }
-  if (test === "track") {
+  if (test === "yard" || test === "donut" || test === "wall") {
     setRace(true);
     Object.assign(t, race.spawn);
-    advance(175, "KeyW");
-    const speed = t.v * 3.6;
-    advance(21, "KeyD", "KeyW");
-    advance(9, "Space");
-    show();
-    const result = [speed, t.sideSpeed, race.points, race.next];
-    setRace(false);
-    if (speed < 30 || Math.abs(t.sideSpeed) < 0.5 || result[2] <= 0)
-      throw Error(JSON.stringify(result));
-    return true;
+    view.quality = "PIXEL";
+    try {
+      if (test === "wall") {
+        advance(355, "KeyW");
+        show();
+        return t.z >= -58 && t.z < -50 && race.impact > 0;
+      }
+      if (test === "donut") {
+        advance(400, "KeyW", "KeyA", "Space");
+        show();
+        return (
+          t.a < -Math.PI * 4 &&
+          Math.abs(race.angle) > 1.4 &&
+          race.points > 500 &&
+          Math.hypot(t.x - 280, t.z - 10) < 10
+        );
+      }
+      advance(90, "KeyW");
+      advance(110, "KeyD", "KeyW");
+      show();
+      if (race.angle < 1 || race.combo < 50) return false;
+      advance(100, "KeyW", "KeyA");
+      return race.angle < -0.6 && race.chain > 2 && race.best > 100;
+    } finally {
+      setRace(false);
+    }
   }
   if (test.startsWith("load")) {
     const id = Number(test.slice(4));

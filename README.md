@@ -94,10 +94,13 @@ Przegub ma osobne odległości do tylnej i przedniej osi (1,57 i 0,22 m). Przy b
 
 Na szerokim przejeździe rozpędź wózek do 15–20 km/h. Skręć do około 25–35° i krótko naciśnij spację lub pedał hamulca na ekranie. Puść hamulec i skręć w przeciwną stronę, potem wyprostuj przegub klawiszem X. Wskaźnik DRIFT pokazuje kąt znoszenia tylnej osi. Na śliskiej nawierzchni tył dłużej odzyskuje przyczepność. Shift wyłącza poślizg boczny podczas precyzyjnego podjazdu.
 
-## Drift 58
+## Plac driftowy
 
-W menu wybierz **Tor driftowy**. Tor ma 12 bramek. Przejeżdżaj przez nie po kolei zgodnie z kierunkiem jazdy. Turkusowy punkt na minimapie wskazuje następną bramkę. Najlepszy czas okrążenia zapisuje się w przeglądarce.
+Wybierz Plac driftowy. Na otwartym asfalcie masz do dyspozycji sportowy wózek w stylu Pandem. Kolorowe oznaczenia są punktami odniesienia do ósemek i bączków. Kierunek nadwozia i tor ruchu są niezależne. Na minimapie strzałka pokazuje ustawienie wózka, a turkusowa kreska kierunek jazdy do przodu.
 
-Na torze wózek dostaje szeroki pakiet w stylu Pandem, szybszy napęd do 38 km/h i samoczynny powrót przegubu do jazdy na wprost. Steruj klawiszami W, A, S, D lub kierownicą i pedałami. Przy wejściu w zakręt krótko naciśnij spację, puść hamulec i kontruj. Utrzymuj drift na asfalcie, żeby podnieść mnożnik do ×5. Głębokie wypadnięcie poza tor przywraca wózek na trasę z karą 3 sekund. Przytrzymaj R, żeby zacząć od nowa.
+- Przytrzymaj W i skręć A lub D, żeby utrzymać szeroki poślizg.
+- Dołóż spację bez puszczania gazu, żeby zrobić ciasny bączek. Na ekranie dotykowym trzymaj gaz, skręt i hamulec.
+- Zmień stronę skrętu przy wciśniętym gazie, żeby połączyć dwa poślizgi. Masz 1,6 s na podtrzymanie serii. Mnożnik rośnie do ×8.
+- Puść gaz i wyprostuj przegub klawiszem X, żeby odzyskać przyczepność. Kontakt z bandą kończy serię. R rozpoczyna nową sesję. Rekord serii zapisuje się lokalnie.
 
 W trybie PIXEL gra renderuje scenę w niskiej rozdzielczości z ograniczoną paletą, ditheringiem i ciemnymi konturami. Interfejs pozostaje w rozdzielczości ekranu.

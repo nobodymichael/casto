@@ -18,11 +18,10 @@ export function drive(
   slow: boolean,
   mass: number,
   grip: number,
-  sport = false,
 ) {
   const v = state.v,
     speed = Math.abs(v),
-    top = (sport ? 38 : 20) / 3.6;
+    top = 20 / 3.6;
   const drag = 0.24 + 0.036 * speed + 0.008 * speed * speed;
   const opposite = gas * v < 0;
   const force =
@@ -55,7 +54,7 @@ export function drive(
       limit((gas * 0.68) / (1 + mass * 0.45) - v, (dt * 2) / (1 + mass * 0.18))
     );
   }
-  const motor = (state.thrust * grip * (sport ? 2.45 : 1)) / (1 + 0.42 * mass);
+  const motor = (state.thrust * grip) / (1 + 0.42 * mass);
   const next = v + motor * dt;
   return (
     Math.sign(next) * Math.min(top, Math.max(0, Math.abs(next) - drag * dt))
@@ -96,7 +95,6 @@ export function slide(
   slow: boolean,
   mass: number,
   grip: number,
-  sport = false,
 ) {
   const speed = Math.abs(state.v);
   if (slow || speed < 0.85) {
@@ -105,18 +103,17 @@ export function slide(
   }
   const steer = Math.sin(state.d) * Math.sign(state.v);
   const demand = (speed * speed * Math.abs(steer)) / 1.79;
-  const threshold =
-    grip * (brake ? 1.05 : sport ? 3.7 : 5.25) * (1 + 0.22 * mass);
+  const threshold = grip * (brake ? 1.05 : 5.25) * (1 + 0.22 * mass);
   const excess = Math.max(0, demand - threshold);
   const counter = steer * state.sideSpeed > 0.025;
   const kick = (excess * (brake ? 3.9 : 1.55)) / (1 + 0.42 * mass);
-  const decay = counter ? 7.5 : brake ? 1.4 : (sport ? 1.95 : 2.55) * grip;
+  const decay = counter ? 7.5 : brake ? 1.4 : 2.55 * grip;
   const fade = Math.min(1, (speed - 0.85) / 1.55);
   const target = -Math.sign(steer) * kick * fade;
   state.sideSpeed = limit(
     state.sideSpeed * Math.exp(-dt * decay) +
       (target * (1 - Math.exp(-dt * decay))) / decay,
-    speed * (sport ? 0.39 : 0.73) * fade,
+    speed * 0.73 * fade,
   );
   if (Math.abs(state.sideSpeed) < 0.008 && !excess) state.sideSpeed = 0;
 }

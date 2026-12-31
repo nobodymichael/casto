@@ -1,4 +1,4 @@
-import { race, tickRace } from "./circuit";
+import { race, driftYard } from "./circuit";
 import { burst, fragments } from "./burst";
 import { onFloor, floorState, resetFloor, humanAt, aisleAt } from "./floor";
 import { boundary, secured } from "./store";
@@ -318,7 +318,6 @@ export function supply(i: number) {
   return goods[i][0] + " • " + p.kg + " kg";
 }
 function blocked() {
-  if (race.active) return false;
   let a = t.a + t.d,
     p = t.load;
   for (const person of staff) {
@@ -465,6 +464,31 @@ function blocked() {
 const input = (k: string) => Number(keys.has(k));
 export function step(dt: number) {
   if (dt <= 0) return;
+  if (race.active) {
+    const steer = input("KeyD") - input("KeyA"),
+      wheel = clamp(controls.turn, -dt * 6, dt * 6);
+    controls.turn -= wheel;
+    if (input("KeyX")) t.d = 0;
+    else if (steer || wheel || controls.held)
+      t.d = clamp(t.d + steer * 2.35 * dt + wheel, -0.68, 0.68);
+    else t.d -= clamp(t.d, -dt * 1.9, dt * 1.9);
+    const turn = driftYard(
+      t,
+      dt,
+      (input("KeyW") - input("KeyS")) * controls.pedal,
+      !!input("Space"),
+      !!input("ShiftLeft"),
+    );
+    t.distance += abs(t.v) * dt;
+    wheels.forEach((w, i) => {
+      w.rotation.x -=
+        ((t.v * cos(race.angle) + (i % 2 ? t.slip : 0)) * dt -
+          w.position.x * turn) /
+        0.23;
+    });
+    sync();
+    return;
+  }
   fragments(dt);
   gravity(dt);
   advanceFalls(dt);
@@ -523,11 +547,9 @@ export function step(dt: number) {
     slow,
     mass,
     grip,
-    race.active,
   );
   if (t.warning) t.v = 0;
   if (
-    !race.active &&
     !t.real &&
     !slow &&
     !input("Space") &&
@@ -543,19 +565,11 @@ export function step(dt: number) {
   t.d = input("KeyX")
     ? t.d - clamp(t.d, -2 * dt, 2 * dt)
     : clamp(
-        t.d + wheel + steer * dt * (slow ? 0.48 : race.active ? 0.86 : 1.55),
+        t.d + wheel + steer * dt * (slow ? 0.48 : 1.55),
         -Math.PI / 2,
         Math.PI / 2,
       );
-  if (race.active) {
-    const limit = 0.52 / (1 + 0.08 * abs(t.v));
-    if (!steer && !wheel && !controls.held && !input("KeyX"))
-      t.d -= clamp(t.d, -dt * 0.96, dt * 0.96);
-    t.d = clamp(t.d, -limit, limit);
-    if (race.off) t.v *= Math.exp(-dt * 2.7);
-    t.battery = 100;
-  }
-  slide(t, dt, !!input("Space"), slow, mass, grip, race.active);
+  slide(t, dt, !!input("Space"), slow, mass, grip);
   // Two rolling axles with lateral scrub near standstill while steering against the brake.
   const travel = t.v * dt,
     L = 1.57,
@@ -580,7 +594,7 @@ export function step(dt: number) {
     rearTravel * cos(heading) -
     L * (cos(t.a + turn) - cos(t.a));
   t.a += turn;
-  if (race.active) tickRace(t, dt);
+
   flex(
     t,
     dt,

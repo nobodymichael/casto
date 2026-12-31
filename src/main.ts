@@ -119,7 +119,7 @@ function home() {
   ui.innerHTML =
     '<div class="home"><div class="tag">GLIWICE &nbsp; / &nbsp; EUROPA CENTRALNA</div><div class="brand">CASTO</div><div class="sub">FORKLIFT SIMULATOR</div><div class="nav"></div><footer>NØBODYLAB</footer></div>';
   button("Rozpocznij zmianę", shifts, 0);
-  button("Tor driftowy", () => start("Drift"), 3);
+  button("Plac driftowy", () => start("Drift"), 3);
   ui.querySelector(".nav button:last-child")!.classList.add("raceBtn");
   button("Sandbox", () => start("Sandbox"), 1);
   button("Nocka", () => start("Nocka", 1260, 1800), 2);
@@ -219,11 +219,11 @@ function start(m: string, from = 405, to = 900) {
   floorState.night = m === "Nocka" || race.active;
   if (race.active) {
     Object.assign(t, race.spawn);
-    race.best = Number(localStorage.drift58) || 0;
+    race.best = Number(localStorage.freestyle58) || 0;
     message(
       matchMedia("(pointer:coarse)").matches
-        ? "Skręć i dotknij hamulca"
-        : "W • gaz   A / D • skręt   Spacja • drift",
+        ? "Gaz + skręt + hamulec = bączek"
+        : "W + A / D • drift   + spacja • bączek",
     );
   }
   Object.assign(view, {
@@ -382,7 +382,7 @@ function check() {
 function pause() {
   panel("Pauza", "<p>" + task + "</p>");
   button("Wznów", hud, 0);
-  if (race.active) button("Restart toru", () => start("Drift"));
+  if (race.active) button("Restart placu", () => start("Drift"));
   else button("Sterowanie i terminal", terminal);
   button("Ustawienia", settings);
   button("Menu główne", home);
@@ -900,24 +900,24 @@ function loop(now: number) {
       else if (!get("hint").textContent && alley && secured(alley.id))
         get("hint").textContent = "Alejka " + alley.id + " zabezpieczona";
       if (race.active) {
-        const fmt = (n: number) => n.toFixed(2) + " s";
-        if (race.best && race.best !== Number(localStorage.drift58))
-          localStorage.drift58 = String(race.best);
+        if (race.best && race.best !== Number(localStorage.freestyle58))
+          localStorage.freestyle58 = String(race.best);
         get("task").textContent =
-          "OKR " + (race.lap + 1) + "   /   " + fmt(race.time);
+          "FREE SLIDE   /   " + Math.floor(race.points) + " PKT";
         ui.querySelector(".metrics")!.textContent =
           Math.round(Math.abs(t.v) * 3.6) +
           " km/h   •   " +
-          Math.floor(race.points) +
-          " PKT   ×" +
-          Math.min(5, 1 + race.chain * 0.55).toFixed(1);
-        get("record").textContent = race.best
-          ? "REKORD " +
-            fmt(race.best) +
-            (race.last ? "   OST. " + fmt(race.last) : "")
-          : "BRAMKA " + race.next + " / 12";
+          Math.round((Math.abs(race.angle) * 180) / Math.PI) +
+          "°   ×" +
+          Math.min(8, 1 + race.chain * 0.72).toFixed(1);
+        get("record").textContent = "NAJLEPSZA SERIA  " + race.best;
         radar(get("radar") as HTMLCanvasElement, t);
-        if (race.off) get("hint").textContent = "WRÓĆ NA ASFALT";
+        if (race.impact > 0) get("hint").textContent = "KONIEC SERII";
+        else if (race.combo > 0)
+          get("hint").textContent =
+            (Math.abs(race.angle) > 1.37 ? "BĄCZEK" : "DRIFT") +
+            "  +" +
+            Math.floor(race.combo);
       }
       let pre = ui.querySelector("pre")!;
       pre.hidden = !debug;

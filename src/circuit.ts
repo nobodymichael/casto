@@ -1,116 +1,89 @@
 import * as T from "three";
 import { group, scene, box, batch, sign } from "./art";
 import { body, nose, wheels } from "./truck";
-const curve = new T.CatmullRomCurve3(
-  [
-    [0, 0],
-    [0, -24],
-    [9, -40],
-    [32, -42],
-    [46, -30],
-    [35, -15],
-    [29, -3],
-    [44, 6],
-    [66, -5],
-    [80, 6],
-    [74, 29],
-    [51, 40],
-    [29, 28],
-    [9, 39],
-    [0, 24],
-  ].map(([x, z]) => new T.Vector3(x + 240, 0, z)),
-  true,
-);
-curve.arcLengthDivisions = 1200;
-export const route = curve.getSpacedPoints(480);
 const track = group(scene),
   rear = group(body),
   front = group(nose);
 const ink = 0x17142e,
   pink = 0xfa286d,
   mint = 0x33fbe0;
-const start = { x: 240, z: 0, a: 0 };
-export const race = {
-  active: false,
-  spawn: start,
-  next: 1,
-  lap: 0,
-  time: 0,
-  best: 0,
-  last: 0,
+const start = { x: 280, z: 10, a: 0 };
+const neutral = {
+  angle: 0,
+  yaw: 0,
   points: 0,
   chain: 0,
   grace: 0,
-  off: false,
+  combo: 0,
+  impact: 0,
 };
-const gates = 12;
-const directions = Array.from({ length: 13 }, (_, i) =>
-  curve.getTangentAt(i / gates),
-);
-let lastX = start.x,
-  lastZ = start.z;
-function nearest(x: number, z: number) {
-  let dist = Infinity,
-    index = 0;
-  for (let i = 0; i < 480; i++) {
-    const p = route[i],
-      d = (p.x - x) ** 2 + (p.z - z) ** 2;
-    if (d < dist) {
-      dist = d;
-      index = i;
-    }
+export const race = { active: false, spawn: start, best: 0, ...neutral };
+type Car = {
+  x: number;
+  z: number;
+  a: number;
+  d: number;
+  v: number;
+  sideSpeed: number;
+  slip: number;
+};
+const clamp = (v: number, n: number) => Math.max(-n, Math.min(n, v));
+// Speed follows the velocity vector. Chassis yaw and velocity heading evolve separately.
+export function driftYard(
+  t: Car,
+  dt: number,
+  gas: number,
+  hand: boolean,
+  slow: boolean,
+) {
+  const speed = Math.abs(t.v),
+    lock = t.d / 0.68,
+    power = Math.abs(gas);
+  const reverse = gas * t.v < 0;
+  const drag = hand && !power ? 9 : reverse ? 11 : power ? 0 : 1.75;
+  const top = slow ? 4 : hand ? 7.5 : 16.5;
+  if (drag) t.v -= clamp(t.v, drag * dt);
+  else t.v += clamp(gas * top - t.v, dt * (speed > top ? 9 : 8.6));
+  const moving = Math.min(1, Math.abs(t.v) / 3);
+  const response = (hand ? 3.5 : 1.95) * lock * Math.sign(t.v) * moving;
+  race.yaw += (response - race.yaw) * (1 - Math.exp(-dt * (hand ? 7 : 4.7)));
+  const grip = slow ? 10 : hand ? 1.05 : power ? 1.48 : 3.3;
+  const previous = race.angle;
+  race.angle = clamp(
+    (race.angle + race.yaw * dt) * Math.exp(-grip * dt),
+    hand ? 1.49 : 1.35,
+  );
+  if (!moving) race.angle = race.yaw = 0;
+  const turn = race.yaw * dt;
+  const direction = t.a + turn * 0.5 - (previous + race.angle) * 0.5;
+  t.a += turn;
+  t.x += t.v * dt * Math.sin(direction);
+  t.z -= t.v * dt * Math.cos(direction);
+  t.sideSpeed = -Math.sin(race.angle) * t.v;
+  t.slip +=
+    (gas * (hand ? 7 : 2) * Math.abs(lock) - t.slip) * (1 - Math.exp(-dt * 9));
+  race.impact = Math.max(0, race.impact - dt);
+  if (Math.abs(t.x - 280) > 58 || Math.abs(t.z) > 58) {
+    t.x = 280 + clamp(t.x - 280, 57.8);
+    t.z = clamp(t.z, 57.8);
+    t.v *= -0.28;
+    t.sideSpeed = 0;
+    race.angle = race.yaw = race.combo = race.chain = race.grace = 0;
+    race.impact = 0.65;
   }
-  return { dist: Math.sqrt(dist), index };
-}
-type Car = { x: number; z: number; a: number; v: number; sideSpeed: number };
-export function tickRace(t: Car, dt: number) {
-  const { dist, index } = nearest(t.x, t.z);
-  race.time += dt;
-  race.off = dist > 5.9;
-  if (dist > 8.3) {
-    const p = route[index],
-      dir = curve.getTangentAt(index / 480);
-    Object.assign(t, {
-      x: p.x,
-      z: p.z,
-      a: Math.atan2(dir.x, -dir.z),
-      v: 0,
-      sideSpeed: 0,
-      d: 0,
-      thrust: 0,
-    });
-    race.time += 3;
-  }
-  const gate = route[race.next * 40],
-    forward = directions[race.next];
-  const before = (lastX - gate.x) * forward.x + (lastZ - gate.z) * forward.z;
-  const after = (t.x - gate.x) * forward.x + (t.z - gate.z) * forward.z;
-  lastX = t.x;
-  lastZ = t.z;
-  if (
-    !race.off &&
-    before < 0 &&
-    after >= 0 &&
-    Math.hypot(gate.x - t.x, gate.z - t.z) < 6.2 &&
-    t.v > 0
-  ) {
-    if (race.next === gates) {
-      race.last = race.time;
-      race.lap++;
-      if (!race.best || race.time < race.best) race.best = race.time;
-      race.time = 0;
-      race.next = 1;
-    } else race.next++;
-  }
-  if (race.off) {
-    race.chain = 0;
-    race.grace = 0;
-  } else if (Math.abs(t.sideSpeed) > 0.7 && t.v > 2.8) {
+  if (Math.abs(race.angle) > 0.29 && Math.abs(t.v) > 3) {
     race.chain += dt;
-    race.grace = 0.75;
-    race.points +=
-      dt * 12 * Math.abs(t.sideSpeed) * Math.min(5, 1 + race.chain * 0.55);
-  } else if ((race.grace -= dt) <= 0) race.chain = 0;
+    race.grace = 1.6;
+    const bonus =
+      dt * 18 * Math.abs(t.sideSpeed) * Math.min(8, 1 + race.chain * 0.72);
+    race.points += bonus;
+    race.combo += bonus;
+    race.best = Math.max(race.best, Math.floor(race.combo));
+  } else if ((race.grace -= dt) <= 0) {
+    race.chain = 0;
+    race.combo = 0;
+  }
+  return turn;
 }
 function kit() {
   for (const s of [-1, 1]) {
@@ -147,37 +120,56 @@ function build() {
   const c = document.createElement("canvas");
   c.width = c.height = 1536;
   const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#31294a";
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.translate(288, 768);
-  ctx.scale(12, 12);
-  ctx.beginPath();
-  route.forEach((p) => ctx.lineTo(p.x - 240, p.z));
-  ctx.closePath();
-  for (const [color, width, dash] of [
-    ["#151429", 16, 0],
-    ["#f2ded5", 13, 0],
-    ["#ed315f", 13, 2],
-    ["#fff3cf", 11.8, 0],
-    ["#403f55", 11.48, 0],
-    ["#d2abb2", 0.1, 3],
-  ] as const) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.setLineDash(dash ? [dash, dash] : []);
-    ctx.stroke();
-  }
   let seed = 58;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let j = 0; j < 43000; j++) {
-    ctx.fillStyle = j % 2 ? "#ffffff10" : "#0504212a";
-    ctx.fillRect(rand() * 128 - 24, rand() * 128 - 64, 0.17, 0.1);
+  ctx.fillStyle = "#39374e";
+  ctx.fillRect(0, 0, 1536, 1536);
+  ctx.translate(768, 768);
+  ctx.scale(12, 12);
+  for (let i = -60; i <= 60; i += 10) {
+    ctx.fillStyle = "#302f46";
+    ctx.fillRect(i, -60, 0.08, 120);
+    ctx.fillRect(-60, i, 120, 0.08);
   }
-  for (let i = -10; i < 10; i++)
-    for (let j = 0; j < 3; j++) {
-      ctx.fillStyle = (i + j) % 2 ? "#151525" : "#ffffff";
-      ctx.fillRect(i * 0.56, j * 0.56 - 0.84, 0.565, 0.565);
+  for (let i = 0; i < 65000; i++) {
+    ctx.fillStyle = i % 2 ? "#ffffff0d" : "#12112430";
+    ctx.fillRect(rand() * 120 - 60, rand() * 120 - 60, 0.15, 0.09);
+  }
+  for (const [x, z, r] of [
+    [0, 0, 12],
+    [-29, -26, 9],
+    [29, -26, 9],
+    [-29, 26, 9],
+    [29, 26, 9],
+  ]) {
+    ctx.lineWidth = 0.21;
+    ctx.strokeStyle = "#c7ac85";
+    ctx.setLineDash([1.2, 0.65]);
+    ctx.beginPath();
+    ctx.arc(x, z, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (let j = 0; j < 21; j++) {
+      ctx.strokeStyle = "#11112745";
+      ctx.lineWidth = 0.16;
+      ctx.beginPath();
+      ctx.arc(
+        x + rand() * 3 - 1.5,
+        z + rand() * 3 - 1.5,
+        r * (0.5 + 0.55 * rand()),
+        rand() * 4,
+        rand() * 4 + 3,
+      );
+      ctx.stroke();
     }
+    ctx.fillStyle = "#c7ac85";
+    ctx.fillRect(x - 1, z - 0.1, 2, 0.2);
+    ctx.fillRect(x - 0.1, z - 1, 0.2, 2);
+  }
+  ctx.font = "bold 4px monospace";
+  ctx.fillStyle = "#907888";
+  ctx.textAlign = "center";
+  ctx.fillText("FREE SLIDE   //   58", 0, -18);
   const tex = new T.CanvasTexture(c);
   tex.colorSpace = T.SRGBColorSpace;
   tex.magFilter = T.NearestFilter;
@@ -188,59 +180,36 @@ function build() {
   plane.rotation.x = -Math.PI / 2;
   plane.position.set(280, 0, 0);
   track.add(plane);
-  for (let i = 0; i < 480; i++) {
-    const p = route[i],
-      dir = curve.getTangentAt(i / 480),
-      angle = Math.atan2(dir.x, -dir.z);
-    for (const s of [-1, 1]) {
-      const x = p.x - dir.z * s * 8.95,
-        z = p.z + dir.x * s * 8.95;
-      if (nearest(x, z).dist < 8.5) continue;
-      box(
-        track,
-        i % 12 < 2 ? mint : i % 12 < 4 ? pink : ink,
-        x,
-        0.3,
-        z,
-        0.43,
-        0.6,
-        0.87,
-      ).rotation.y = -angle;
-      if (i % 20 === 0) {
-        box(track, ink, x, 1.43, z, 0.15, 2.9, 0.15);
-        box(track, s < 0 ? pink : mint, x, 2.25, z, 0.2, 1.71, 0.2);
+  for (let j = 0; j < 4; j++) {
+    const edge = group(track, 280, 0, 0);
+    edge.rotation.y = (j * Math.PI) / 2;
+    for (let x = -59; x < 60; x += 2) {
+      box(edge, ink, x, 0.65, -60, 2, 1.3, 1);
+      box(edge, x % 4 === 1 ? mint : pink, x, 1.28, -60, 2, 0.12, 1.05);
+      if ((x + 59) % 12 === 0) {
+        box(edge, ink, x, 4, -60, 0.3, 8, 0.35);
+        box(edge, 0xffebb2, x, 8, -60, 3, 0.43, 0.65);
       }
     }
-    if (i % 40 === 0) {
-      const g = group(track, p.x, 0, p.z);
-      g.rotation.y = -angle;
-      for (const s of [-1, 1]) {
-        box(g, ink, s * 6.8, 2.65, 0, 0.36, 5.3, 0.48);
-        box(g, mint, s * 6.58, 2.75, 0, 0.08, 4.7, 0.4);
-      }
-      box(g, ink, 0, 5.29, 0, 14, 0.91, 0.48);
-      box(g, pink, 0, 4.81, 0, 14, 0.075, 0.49);
+    for (const x of [-30, 0, 30])
       sign(
-        g,
-        i
-          ? "▲   SEKTOR   " + String(i / 40).padStart(2, "0") + "   ▲"
-          : "GLIWICE   //   DRIFT  58",
+        edge,
+        x ? "PANDEM   ///   58" : "GLIWICE   •   FREE SLIDE",
+        x,
+        3,
+        -60,
+        17,
+        2.4,
         0,
-        5.3,
-        0.25,
-        9,
-        0.85,
-        0,
-        "#16132e",
-        "#67ffe4",
+        "#17142e",
+        x ? "#ff4183" : "#53ffe5",
       );
-      batch(g);
-    }
+    batch(edge);
   }
   for (let i = 0; i < 140; i++) {
     const a = (i / 140) * Math.PI * 2,
-      x = 280 + 66 * Math.cos(a),
-      z = 66 * Math.sin(a),
+      x = 280 + 88 * Math.cos(a),
+      z = 88 * Math.sin(a),
       h = z < 0 && x < 273 ? 2 + rand() * 4 : 5 + rand() * 17;
     box(track, 0x292041, x, h / 2, z, 5, h, 6);
     for (let j = 0; j < 12; j++)
@@ -264,36 +233,32 @@ export function setRace(active: boolean) {
     w.position.x = Math.sign(w.position.x) * (active ? 0.637 : 0.48);
     w.scale.x = active ? 1.38 : 1;
   });
-  lastX = start.x;
-  lastZ = start.z;
-  Object.assign(race, {
-    active,
-    next: 1,
-    lap: 0,
-    time: 0,
-    last: 0,
-    points: 0,
-    chain: 0,
-    grace: 0,
-    off: false,
-  });
+  Object.assign(race, neutral, { active });
 }
 setRace(false);
 export function radar(c: HTMLCanvasElement, t: Car) {
   const g = c.getContext("2d")!;
   g.clearRect(0, 0, 120, 120);
   g.save();
-  g.translate(20, 60);
-  g.beginPath();
-  for (const p of route) g.lineTo(p.x - 240, p.z);
-  g.strokeStyle = "#bfaccd";
-  g.lineWidth = 5;
-  g.stroke();
-  const next = route[race.next * 40];
-  g.fillStyle = "#41ffdb";
-  g.fillRect(next.x - 244, next.z - 4, 8, 8);
-  g.translate(t.x - 240, t.z);
-  g.rotate(t.a);
+  g.translate(60, 60);
+  g.strokeStyle = "#97869e";
+  g.lineWidth = 2;
+  for (const [x, z, r] of [
+    [0, 0, 12],
+    [-29, -26, 9],
+    [29, -26, 9],
+    [-29, 26, 9],
+    [29, 26, 9],
+  ]) {
+    g.beginPath();
+    g.arc(x, z, r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.translate(t.x - 280, t.z);
+  g.rotate(t.a - race.angle);
+  g.fillStyle = "#4effef";
+  g.fillRect(-1, -18, 2, 18);
+  g.rotate(race.angle);
   g.fillStyle = "#ff345f";
   g.beginPath();
   g.moveTo(0, -7);

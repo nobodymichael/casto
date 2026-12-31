@@ -49,6 +49,8 @@ try {
         "safe",
         "doors",
         "turn",
+        "lap",
+        "track",
         "drift",
         "driftRack",
         "hinge",

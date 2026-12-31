@@ -1,3 +1,4 @@
+import { race, setRace, route, tickRace } from "./circuit";
 import { board, person, customers, floorState, toggleBarrier } from "./floor";
 import { gates, secured } from "./store";
 import {
@@ -26,6 +27,38 @@ export function run(test: string) {
   keys.clear();
   view.zoom = 0.92;
   const show = () => render(false, false, 0.4);
+  if (test === "lap") {
+    setRace(true);
+    const car = { x: 240, z: 0, a: 0, v: 8, sideSpeed: 0 };
+    for (const i of [479, 480]) {
+      car.x = route[i].x;
+      car.z = route[i].z;
+      tickRace(car, 0.1);
+    }
+    if (race.lap) return false;
+    for (const p of route) {
+      car.x = p.x;
+      car.z = p.z;
+      tickRace(car, 0.1);
+    }
+    const ok = Number(race.lap) === 1 && race.next === 1 && race.best > 0;
+    setRace(false);
+    return ok;
+  }
+  if (test === "track") {
+    setRace(true);
+    Object.assign(t, race.spawn);
+    advance(175, "KeyW");
+    const speed = t.v * 3.6;
+    advance(21, "KeyD", "KeyW");
+    advance(9, "Space");
+    show();
+    const result = [speed, t.sideSpeed, race.points, race.next];
+    setRace(false);
+    if (speed < 30 || Math.abs(t.sideSpeed) < 0.5 || result[2] <= 0)
+      throw Error(JSON.stringify(result));
+    return true;
+  }
   if (test.startsWith("load")) {
     const id = Number(test.slice(4));
     view.quality = "PIXEL";

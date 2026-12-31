@@ -1,3 +1,4 @@
+import { race, setRace, radar } from "./circuit";
 import {
   floorState,
   person,
@@ -108,6 +109,7 @@ function button(label: string, fn: () => void, i = -1) {
   ui.querySelector("article,.nav")!.append(b);
 }
 function home() {
+  setRace(false);
   mode = "";
   paused = true;
   keys.clear();
@@ -117,6 +119,8 @@ function home() {
   ui.innerHTML =
     '<div class="home"><div class="tag">GLIWICE &nbsp; / &nbsp; EUROPA CENTRALNA</div><div class="brand">CASTO</div><div class="sub">FORKLIFT SIMULATOR</div><div class="nav"></div><footer>NØBODYLAB</footer></div>';
   button("Rozpocznij zmianę", shifts, 0);
+  button("Tor driftowy", () => start("Drift"), 3);
+  ui.querySelector(".nav button:last-child")!.classList.add("raceBtn");
   button("Sandbox", () => start("Sandbox"), 1);
   button("Nocka", () => start("Nocka", 1260, 1800), 2);
   button("Wyzwania", challenges, 3);
@@ -205,13 +209,23 @@ function settings() {
 function start(m: string, from = 405, to = 900) {
   if (m !== "Wyzwania") stage = 0;
   mode = m;
+  setRace(m === "Drift");
   sandbox.chaos = false;
   score = 0;
   minutes = from;
   end = to;
   radio = from + 65;
   reset();
-  floorState.night = m === "Nocka";
+  floorState.night = m === "Nocka" || race.active;
+  if (race.active) {
+    Object.assign(t, race.spawn);
+    race.best = Number(localStorage.drift58) || 0;
+    message(
+      matchMedia("(pointer:coarse)").matches
+        ? "Skręć i dotknij hamulca"
+        : "W • gaz   A / D • skręt   Spacja • drift",
+    );
+  }
   Object.assign(view, {
     orbit: 0,
     zoom: 1,
@@ -225,6 +239,10 @@ function assign() {
   source = undefined;
   dest = undefined;
   task = "Swobodna jazda • TAB — terminal";
+  if (race.active) {
+    task = "DRIFT 58";
+    return;
+  }
   if (mode === "Sandbox") {
     task = "P • Ładunki";
     return;
@@ -278,6 +296,7 @@ function assign() {
     dest.addr;
 }
 function finish() {
+  setRace(false);
   mode = "";
   body.position.set(0, 0, 0);
   pref.best = Math.max(score, pref.best);
@@ -299,7 +318,7 @@ function finish() {
   button("Menu główne", home);
 }
 function check() {
-  if (mode === "Sandbox") return;
+  if (mode === "Sandbox" || race.active) return;
   minutes += dt * 1.5;
   if (minutes >= end) {
     finish();
@@ -363,7 +382,8 @@ function check() {
 function pause() {
   panel("Pauza", "<p>" + task + "</p>");
   button("Wznów", hud, 0);
-  button("Sterowanie i terminal", terminal);
+  if (race.active) button("Restart toru", () => start("Drift"));
+  else button("Sterowanie i terminal", terminal);
   button("Ustawienia", settings);
   button("Menu główne", home);
 }
@@ -498,6 +518,22 @@ function action(k: string) {
     return;
   }
   if (!mode) return;
+  if (
+    race.active &&
+    [
+      "KeyM",
+      "KeyG",
+      "KeyF",
+      "Tab",
+      "ArrowUp",
+      "ArrowLeft",
+      "ArrowRight",
+      "ArrowDown",
+      "KeyE",
+      "KeyQ",
+    ].includes(k)
+  )
+    return;
   if (mode === "Sandbox" && k === "KeyP") {
     paused ? hud() : cargo();
     return;
@@ -543,6 +579,7 @@ function action(k: string) {
   keys.add(k);
 }
 function hud() {
+  controls.held = false;
   controls.turn = 0;
   controls.pedal = 1;
   paused = false;
@@ -583,6 +620,15 @@ function hud() {
     touch.innerHTML =
       '<div><button data-k="KeyA">←</button><button data-k="KeyW">↑</button><button data-k="KeyD">→</button><button data-k="ShiftLeft">Bieg</button><button data-k="KeyS">↓</button></div>';
   }
+  if (race.active) {
+    ui.querySelectorAll(
+      '.bar button:not([data-k="Escape"]),.touch>div:nth-child(2)',
+    ).forEach((e) => e.remove());
+    ui.insertAdjacentHTML(
+      "beforeend",
+      '<canvas width="120" height="120" id="radar"></canvas><div id="record"></div>',
+    );
+  }
   const wheel = document.createElement("button");
   wheel.className = "wheel";
   wheel.innerHTML = `<svg viewBox="0 0 120 120" stroke-linejoin="round">
@@ -596,6 +642,7 @@ function hud() {
  </svg>`;
   if (!floorState.walking) ui.querySelector(".touch")!.prepend(wheel);
   wheel.onpointerdown = (e) => {
+    controls.held = true;
     wheel.setPointerCapture(e.pointerId);
     const bounds = wheel.getBoundingClientRect();
     const angle = (p: PointerEvent) =>
@@ -615,6 +662,7 @@ function hud() {
       last = next;
     };
     wheel.onlostpointercapture = () => {
+      controls.held = false;
       wheel.onpointermove = null;
     };
   };
@@ -718,6 +766,11 @@ function loop(now: number) {
     }
     hold = !floorState.walking && keys.has("KeyR") ? hold + dt : 0;
     if (hold > 1.3) {
+      if (race.active) {
+        start("Drift");
+        requestAnimationFrame(loop);
+        return;
+      }
       drop();
       Object.assign(t, {
         x: startPose.x,
@@ -846,6 +899,26 @@ function loop(now: number) {
         get("hint").textContent = "BHP • kontrola w pobliżu";
       else if (!get("hint").textContent && alley && secured(alley.id))
         get("hint").textContent = "Alejka " + alley.id + " zabezpieczona";
+      if (race.active) {
+        const fmt = (n: number) => n.toFixed(2) + " s";
+        if (race.best && race.best !== Number(localStorage.drift58))
+          localStorage.drift58 = String(race.best);
+        get("task").textContent =
+          "OKR " + (race.lap + 1) + "   /   " + fmt(race.time);
+        ui.querySelector(".metrics")!.textContent =
+          Math.round(Math.abs(t.v) * 3.6) +
+          " km/h   •   " +
+          Math.floor(race.points) +
+          " PKT   ×" +
+          Math.min(5, 1 + race.chain * 0.55).toFixed(1);
+        get("record").textContent = race.best
+          ? "REKORD " +
+            fmt(race.best) +
+            (race.last ? "   OST. " + fmt(race.last) : "")
+          : "BRAMKA " + race.next + " / 12";
+        radar(get("radar") as HTMLCanvasElement, t);
+        if (race.off) get("hint").textContent = "WRÓĆ NA ASFALT";
+      }
       let pre = ui.querySelector("pre")!;
       pre.hidden = !debug;
       pre.textContent =
@@ -858,7 +931,7 @@ function loop(now: number) {
         canvas.height;
     }
   }
-  marker.visible = !paused && mode !== "Sandbox";
+  marker.visible = !paused && !race.active && mode !== "Sandbox";
   engine(
     paused ? 0 : t.v,
     !paused && (keys.has("ArrowUp") || keys.has("ArrowDown")),

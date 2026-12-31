@@ -1,3 +1,5 @@
+import { race } from "./circuit";
+import { pixels, sunset } from "./pixel";
 import { staff } from "./people";
 import { customers, floorState, person } from "./floor";
 import { gates, storeParts } from "./store";
@@ -104,7 +106,7 @@ export function render(menu: boolean, night: boolean, dt: number) {
           view.quality
         ];
   const pixel = view.quality === "PIXEL";
-  if (pixel) res = Math.min(1, Math.max(288 / innerHeight, 540 / innerWidth));
+  if (pixel) res = Math.min(1, Math.max(190 / innerHeight, 356 / innerWidth));
   renderer.domElement.style.imageRendering = pixel ? "pixelated" : "auto";
   renderer.domElement.style.filter = pixel
     ? "contrast(1.09) saturate(1.28)"
@@ -116,7 +118,7 @@ export function render(menu: boolean, night: boolean, dt: number) {
     renderer.setSize(innerWidth, innerHeight);
   }
   camera.aspect = ratio;
-  camera.fov = menu ? 39 : 52;
+  camera.fov = menu ? 39 : race.active ? 63 : 52;
   camera.setViewOffset(
     innerWidth,
     innerHeight,
@@ -136,8 +138,8 @@ export function render(menu: boolean, night: boolean, dt: number) {
     if (ratio < 1.3) eye.multiplyScalar(1.45);
   } else {
     let d = (6.2 + t.h * 0.64) * zoom,
-      azimuth = a,
-      h = clamp(view.pitch - 0.08, 0.15, 1.15);
+      azimuth = a - (race.active ? t.sideSpeed * 0.065 : 0),
+      h = clamp(view.pitch - (race.active ? 0.29 : 0.08), 0.15, 1.15);
     target.set(t.x, 1.14 + t.h * 0.42, t.z);
     eye
       .set(
@@ -180,7 +182,18 @@ export function render(menu: boolean, night: boolean, dt: number) {
   sky.intensity = night ? 0.46 : outdoors ? 2.36 : 1.85;
   sun.intensity = night ? 0.33 : outdoors ? 2.48 : 2.18;
   (scene.fog as T.FogExp2).density = outdoors ? 0.013 : 0.024;
-  (scene.background as T.Color).set(night ? 0x192842 : 0xbad6ec);
+  if (race.active) {
+    scene.background = sunset;
+    (scene.fog as T.FogExp2).color.set(0xca699b);
+    (scene.fog as T.FogExp2).density = 0.014;
+    sky.intensity = 2.3;
+    sun.intensity = 2.15;
+  } else {
+    if (!(scene.background instanceof T.Color))
+      scene.background = new T.Color();
+    scene.background.set(night ? 0x192842 : 0xbad6ec);
+    (scene.fog as T.FogExp2).color.set(0xd1dce4);
+  }
   racks.forEach((r, i) => {
     const sign = shelves[i].getObjectByName("overhead");
     if (sign) sign.visible = true;
@@ -224,5 +237,6 @@ export function render(menu: boolean, night: boolean, dt: number) {
   for (const p of staff) p.root.visible = !menu;
   if (menu) for (const c of customers) c.model.root.visible = false;
   driver.visible = !floorState.walking;
-  renderer.render(scene, camera);
+  if (pixel) pixels(renderer, scene, camera);
+  else renderer.render(scene, camera);
 }

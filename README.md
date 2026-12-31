@@ -93,3 +93,11 @@ Przegub ma osobne odległości do tylnej i przedniej osi (1,57 i 0,22 m). Przy b
 ## Drift
 
 Na szerokim przejeździe rozpędź wózek do 15–20 km/h. Skręć do około 25–35° i krótko naciśnij spację lub pedał hamulca na ekranie. Puść hamulec i skręć w przeciwną stronę, potem wyprostuj przegub klawiszem X. Wskaźnik DRIFT pokazuje kąt znoszenia tylnej osi. Na śliskiej nawierzchni tył dłużej odzyskuje przyczepność. Shift wyłącza poślizg boczny podczas precyzyjnego podjazdu.
+
+## Drift 58
+
+W menu wybierz **Tor driftowy**. Tor ma 12 bramek. Przejeżdżaj przez nie po kolei zgodnie z kierunkiem jazdy. Turkusowy punkt na minimapie wskazuje następną bramkę. Najlepszy czas okrążenia zapisuje się w przeglądarce.
+
+Na torze wózek dostaje szeroki pakiet w stylu Pandem, szybszy napęd do 38 km/h i samoczynny powrót przegubu do jazdy na wprost. Steruj klawiszami W, A, S, D lub kierownicą i pedałami. Przy wejściu w zakręt krótko naciśnij spację, puść hamulec i kontruj. Utrzymuj drift na asfalcie, żeby podnieść mnożnik do ×5. Głębokie wypadnięcie poza tor przywraca wózek na trasę z karą 3 sekund. Przytrzymaj R, żeby zacząć od nowa.
+
+W trybie PIXEL gra renderuje scenę w niskiej rozdzielczości z ograniczoną paletą, ditheringiem i ciemnymi konturami. Interfejs pozostaje w rozdzielczości ekranu.

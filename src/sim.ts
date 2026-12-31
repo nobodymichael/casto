@@ -1,3 +1,4 @@
+import { race, tickRace } from "./circuit";
 import { burst, fragments } from "./burst";
 import { onFloor, floorState, resetFloor, humanAt, aisleAt } from "./floor";
 import { boundary, secured } from "./store";
@@ -317,6 +318,7 @@ export function supply(i: number) {
   return goods[i][0] + " • " + p.kg + " kg";
 }
 function blocked() {
+  if (race.active) return false;
   let a = t.a + t.d,
     p = t.load;
   for (const person of staff) {
@@ -521,9 +523,11 @@ export function step(dt: number) {
     slow,
     mass,
     grip,
+    race.active,
   );
   if (t.warning) t.v = 0;
   if (
+    !race.active &&
     !t.real &&
     !slow &&
     !input("Space") &&
@@ -539,11 +543,19 @@ export function step(dt: number) {
   t.d = input("KeyX")
     ? t.d - clamp(t.d, -2 * dt, 2 * dt)
     : clamp(
-        t.d + wheel + steer * dt * (slow ? 0.48 : 1.55),
+        t.d + wheel + steer * dt * (slow ? 0.48 : race.active ? 0.86 : 1.55),
         -Math.PI / 2,
         Math.PI / 2,
       );
-  slide(t, dt, !!input("Space"), slow, mass, grip);
+  if (race.active) {
+    const limit = 0.52 / (1 + 0.08 * abs(t.v));
+    if (!steer && !wheel && !controls.held && !input("KeyX"))
+      t.d -= clamp(t.d, -dt * 0.96, dt * 0.96);
+    t.d = clamp(t.d, -limit, limit);
+    if (race.off) t.v *= Math.exp(-dt * 2.7);
+    t.battery = 100;
+  }
+  slide(t, dt, !!input("Space"), slow, mass, grip, race.active);
   // Two rolling axles with lateral scrub near standstill while steering against the brake.
   const travel = t.v * dt,
     L = 1.57,
@@ -568,6 +580,7 @@ export function step(dt: number) {
     rearTravel * cos(heading) -
     L * (cos(t.a + turn) - cos(t.a));
   t.a += turn;
+  if (race.active) tickRace(t, dt);
   flex(
     t,
     dt,
